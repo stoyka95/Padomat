@@ -1,0 +1,25 @@
+{
+  "name": "@padomat/server",
+  "version": "0.1.0",
+  "description": "HTTP server for Padomat (legacy GET /api, POST /v1/decline, GET /healthz)",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.7",
+    "@padomat/core": "0.1.0",
+    "hono": "^4.6.16",
+    "zod": "^3.24.1"
+  }
+}

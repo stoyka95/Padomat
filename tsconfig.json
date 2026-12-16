@@ -1,0 +1,25 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@padomat/core": ["packages/core/src/index.ts"],
+      "@padomat/core/test/store-contract": ["packages/core/test/store-contract.ts"],
+      "@padomat/core/*": ["packages/core/src/*"],
+      "@padomat/llm": ["packages/llm/src/index.ts"],
+      "@padomat/store-sqlite": ["packages/store-sqlite/src/index.ts"],
+      "@padomat/store-postgres": ["packages/store-postgres/src/index.ts"],
+      "@padomat/server": ["packages/server/src/index.ts"],
+      "@padomat/cli": ["packages/cli/src/index.ts"],
+      "@padomat/edge-supabase": ["packages/edge-supabase/src/index.ts"]
+    }
+  },
+  "include": [
+    "packages/*/src/**/*.ts",
+    "packages/*/test/**/*.ts",
+    "tests/**/*.ts",
+    "scripts/**/*.ts"
+  ],
+  "exclude": ["**/dist/**", "node_modules"]
+}

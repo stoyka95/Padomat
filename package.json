@@ -1,0 +1,34 @@
+{
+  "name": "padomat",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Otevřená služba a knihovna pro automatické skloňování českých i cizích osobních jmen.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "build": "npm run build --workspace=@padomat/core && npm run build --workspace=@padomat/llm && npm run build --workspace=@padomat/store-sqlite && npm run build --workspace=@padomat/store-postgres && npm run build --workspace=@padomat/server && npm run build --workspace=@padomat/cli && npm run build --workspace=@padomat/edge-supabase",
+    "test": "vitest run",
+    "test:compat": "vitest run tests/compat",
+    "lint": "eslint packages tests scripts",
+    "typecheck": "tsc --noEmit",
+    "data:check": "tsx scripts/data-check.ts",
+    "eval:tuning": "tsx scripts/eval.ts --set=tuning",
+    "eval:holdout": "tsx scripts/eval.ts --set=holdout"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.18.0",
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "eslint": "^9.18.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.20.0",
+    "vitest": "^3.0.4"
+  }
+}
