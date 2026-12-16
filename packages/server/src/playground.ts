@@ -824,7 +824,7 @@ export function renderPlaygroundHtml(version: string): string {
             <code><span class="cmd-prompt">$</span>padomat "Tomáš Dvořák" --pad 5</code>
             <button class="btn-ghost" type="button" data-copy='padomat "Tomáš Dvořák" --pad 5'>Kopírovat</button>
           </div>
-          <div class="meta-row">v${version} · MIT · 7 pádů · SQLite · 800+ jmen · LLM volitelný</div>
+          <div class="meta-row">v${version} · MIT · 7 pádů · pravidla + slovník · bez limitu jmen · LLM volitelný</div>
         </div>
       </div>
     </section>

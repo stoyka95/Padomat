@@ -26,7 +26,7 @@ pane Dvořáku
 |---|---|
 | **5. pád (vokativ) pro oslovení** | `Tomáš Dvořák` → `pane Dvořáku` · `Jana Nováková` → `paní Nováková` |
 | **Všech 7 českých pádů** | nominativ, genitiv, dativ, akuzativ, vokativ, lokál, instrumentál |
-| **Česká i zahraniční jména** | vestavěný slovník 800+ českých, ukrajinských, slovenských, polských, maďarských, německých, anglických aj. křestních jmen; nepřechýlená ženská příjmení (`paní Garcia`, `paní Svoboda`) |
+| **Česká i zahraniční jména** | pravidlový motor bez limitu jmen + vestavěný slovník 1 400+ českých, ukrajinských, slovenských, polských, maďarských, vietnamských, balkánských, rumunských, severských, německých, anglických aj. křestních jmen; nepřechýlená ženská příjmení (`paní Garcia`, `paní Svoboda`) |
 | **Akademické a vojenské tituly** | `Ing. Pavel Beneš` → `pane inženýre` / `pane inženýre Beneši` / `pane Ing. Beneši` |
 | **Rozpoznání firem místo osob** | `Beta Trade, s.r.o.` → `Vážení` (mimo 5. pád chybový kód `8`) |
 | **Přivlastňovací tvary** | `Tomáš Dvořák` → `Dvořákův`, `Dvořákova`, `Dvořákovy` |

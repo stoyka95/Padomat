@@ -131,6 +131,54 @@ const MALE_NAMES: readonly string[] = [
   'wilfried', 'wilhelm', 'will', 'willem', 'william', 'willi', 'willie', 'willy', 'wilson',
   'winfried', 'wolf', 'wolfgang', 'wolfram', 'xavier', 'yahya', 'yann', 'yannick', 'yassin',
   'youssef', 'yusuf', 'yves', 'zachary', 'zakaria', 'zoran',
+
+  // Vietnamese male names (common in Czechia)
+  'bao', 'cuong', 'dat', 'duc', 'dung', 'hai', 'hieu', 'hoang', 'hung', 'huy', 'khoa', 'kien',
+  'lam', 'loc', 'long', 'manh', 'nam', 'nghia', 'phong', 'phuc', 'quan', 'quang', 'son', 'tai',
+  'tan', 'thai', 'thang', 'toan', 'tri', 'trong', 'trung', 'tuan', 'tung', 'viet', 'vinh', 'vu',
+
+  // Balkan (Serbian, Croatian, Bosnian, Bulgarian, Slovenian, Albanian) male names
+  'adnan', 'aleksandar', 'almir', 'amir', 'ante', 'arben', 'armin', 'atanas', 'besnik', 'bojan',
+  'borna', 'boyan', 'branko', 'damir', 'darko', 'dejan', 'dimitar', 'dino', 'domagoj', 'dragan',
+  'driton', 'edin', 'eldar', 'emir', 'faruk', 'fatmir', 'gentian', 'georgi', 'goran', 'haris',
+  'hristo', 'hrvoje', 'ilir', 'ivaylo', 'josip', 'kaloyan', 'kenan', 'krasimir', 'krešimir',
+  'lazar', 'luan', 'marin', 'mateja', 'miloš', 'nemanja', 'nenad', 'ognjen', 'ognyan', 'petar',
+  'petko', 'plamen', 'rumen', 'senad', 'shpend', 'slavko', 'stjepan', 'stoyan', 'svetoslav',
+  'tarik', 'tin', 'todor', 'tomislav', 'uroš', 'valon', 'vedran', 'veljko', 'ventsislav',
+  'veselin', 'vuk', 'yordan', 'željko',
+
+  // Romanian & Moldovan male names
+  'alexandru', 'andrei', 'catalin', 'ciprian', 'claudiu', 'cosmin', 'cristian', 'darius',
+  'dragos', 'florin', 'ionut', 'iulian', 'madalin', 'matei', 'mihai', 'ovidiu', 'radu',
+  'razvan', 'sorin', 'tudor', 'vlad',
+
+  // Baltic (Lithuanian, Latvian, Estonian) male names
+  'andrius', 'artūrs', 'arturs', 'aurimas', 'dāvis', 'davis', 'deividas', 'dominykas', 'dovydas',
+  'edgaras', 'edgars', 'gediminas', 'giedrius', 'ignas', 'jānis', 'janis', 'jonas', 'justinas',
+  'kaarel', 'karolis', 'kaspar', 'kaspars', 'kristaps', 'kristjan', 'mantas', 'mārtiņš',
+  'martins', 'mindaugas', 'paulius', 'rokas', 'siim', 'tanel', 'toms', 'vytautas',
+
+  // Nordic (Swedish, Norwegian, Danish, Finnish) male names
+  'aleksi', 'antti', 'bjorn', 'eero', 'espen', 'fredrik', 'håkon', 'hakon', 'ilari', 'janne',
+  'jari', 'jesper', 'jukka', 'lauri', 'mads', 'matti', 'mattias', 'mikael', 'mikkel', 'mikko',
+  'morten', 'pekka', 'sindre', 'søren', 'soren', 'stian', 'teemu', 'tor', 'tuomas', 'vegard',
+  'ville',
+
+  // Turkish, Arabic, Persian & Indian male names
+  'abdullah', 'aditya', 'ahmad', 'ahmet', 'ajay', 'akash', 'alper', 'amit', 'anand', 'anil',
+  'ankit', 'arjun', 'aydin', 'ayhan', 'baran', 'baris', 'berk', 'bilal', 'burak', 'can', 'caner',
+  'cem', 'cengiz', 'deepak', 'deniz', 'dev', 'dogan', 'emre', 'enes', 'engin', 'eray', 'ercan',
+  'erdogan', 'erhan', 'erkan', 'ersin', 'faisal', 'farhad', 'fatih', 'ferhat', 'furkan', 'gaurav',
+  'gokhan', 'hakan', 'halil', 'harun', 'hasan', 'huseyin', 'ilker', 'imran', 'irfan', 'ismail',
+  'kaan', 'kadir', 'kamal', 'karan', 'kemal', 'kenan', 'kerem', 'koray', 'levent', 'mahmut',
+  'manish', 'mehmet', 'mert', 'mesut', 'metin', 'mohit', 'mukesh', 'mustafa', 'neeraj', 'nikhil',
+  'nitin', 'okan', 'onur', 'orhan', 'ozan', 'ozgur', 'pankaj', 'pradeep', 'prakash', 'pranav',
+  'prashant', 'rahul', 'raj', 'rajesh', 'rakesh', 'ramesh', 'ramazan', 'ravi', 'recep', 'rohan',
+  'rohit', 'sachin', 'sandeep', 'sanjay', 'selim', 'semih', 'serdar', 'serhat', 'serkan',
+  'shahin', 'sinan', 'suleyman', 'sumit', 'sunil', 'suresh', 'taha', 'tahir', 'taner', 'tarik',
+  'tolga', 'tuncay', 'ugur', 'umit', 'umut', 'varun', 'vijay', 'vikas', 'vikram', 'vinay',
+  'vinod', 'vishal', 'vivek', 'volkan', 'yalcin', 'yasin', 'yavuz', 'yigit', 'yilmaz', 'yoshihiro',
+  'yuki', 'zafer', 'zeki',
 ];
 
 const FEMALE_NAMES: readonly string[] = [
@@ -231,6 +279,55 @@ const FEMALE_NAMES: readonly string[] = [
   'veronique', 'véronique', 'vicky', 'virginia', 'virginie', 'vivian', 'viviane', 'vivien',
   'vivienne', 'waltraud', 'wanda', 'wendy', 'whitney', 'wiebke', 'willow', 'yasmin', 'yolanda',
   'yvette', 'yvonne', 'zara', 'zoey',
+
+  // Vietnamese female names (common in Czechia)
+  'diep', 'duyen', 'giang', 'hang', 'hanh', 'hien', 'hoa', 'hong', 'hue', 'huong', 'huyen',
+  'khue', 'kieu', 'lan', 'linh', 'loan', 'mai', 'nga', 'ngan', 'ngoc', 'nhi', 'nhu', 'nhung',
+  'oanh', 'phung', 'phuong', 'quynh', 'suong', 'thao', 'thu', 'thuong', 'thuy', 'thy', 'tram',
+  'trang', 'trinh', 'truc', 'tuyen', 'tuyet', 'uyen', 'vy', 'xuan', 'yen',
+
+  // Balkan female names
+  'amina', 'amra', 'anđela', 'ardita', 'azra', 'biljana', 'blerta', 'bojana', 'desislava',
+  'donika', 'dora', 'dragana', 'dunja', 'edina', 'elira', 'elma', 'emina', 'flutura', 'gergana',
+  'gordana', 'ivana', 'jasmina', 'jelena', 'jovana', 'lana', 'lejla', 'lindita', 'lucija',
+  'marija', 'milica', 'mina', 'mirela', 'nejra', 'nevena', 'nika', 'petya', 'pranvera', 'ralitsa',
+  'rositsa', 'sanja', 'selma', 'snežana', 'sofija', 'tea', 'teodora', 'teuta', 'tijana',
+  'tsvetelina', 'valbona', 'velislava', 'vesna', 'yordanka', 'zornitsa',
+
+  // Romanian & Moldovan female names
+  'anca', 'ancuta', 'andreea', 'florentina', 'georgiana', 'ilinca', 'ioana', 'madalina',
+  'medeea', 'mihaela', 'nicoleta', 'oana', 'raluca', 'roxana', 'sorina',
+
+  // Baltic female names
+  'agnė', 'agne', 'austėja', 'austeja', 'baiba', 'dace', 'elīna', 'elina', 'gabija', 'gintarė',
+  'gintare', 'ieva', 'ilze', 'inese', 'kadri', 'kaisa', 'kamilė', 'kamile', 'kertu', 'kristīne',
+  'kristine', 'liis', 'līga', 'liga', 'maarja', 'madara', 'santa', 'triin', 'ugnė', 'ugne', 'zane',
+
+  // Nordic female names
+  'aino', 'alva', 'anni', 'annika', 'camilla', 'dorte', 'ebba', 'elin', 'helmi', 'iida', 'katri',
+  'linnea', 'lone', 'malin', 'marte', 'mette', 'minna', 'noora', 'oda', 'outi', 'pernille',
+  'pihla', 'riikka', 'sanna', 'signe', 'siiri', 'silje', 'sofie', 'stina', 'synne', 'thea',
+  'tiina', 'tuva', 'venla', 'vilde', 'wilma',
+
+  // Turkish, Arabic, Persian & Indian female names
+  'aarti', 'aisha', 'aishwarya', 'aleyna', 'aliya', 'amira', 'ananya', 'anjali', 'anu', 'arzu',
+  'asli', 'aylin', 'ayse', 'aysel', 'ayten', 'bahar', 'banu', 'basak', 'begum', 'berna', 'betul',
+  'beyza', 'burcu', 'busra', 'canan', 'cansu', 'cemre', 'ceren', 'ceyda', 'damla', 'defne',
+  'demet', 'derya', 'didem', 'dilara', 'dilek', 'divya', 'duygu', 'ebru', 'ece', 'eda', 'elif',
+  'emel', 'emine', 'esma', 'esra', 'ezgi', 'farah', 'fatma', 'fidan', 'filiz', 'funda', 'gamze',
+  'gizem', 'gonca', 'gul', 'gulay', 'gulcan', 'gulen', 'guler', 'gulsah', 'gulsen', 'hande',
+  'hatice', 'havva', 'hazal', 'hilal', 'hulya', 'ilayda', 'ipek', 'irem', 'kader', 'kavita',
+  'komal', 'kubra', 'lakshmi', 'lale', 'latifa', 'leyla', 'maryam', 'megha', 'mehtap', 'melahat',
+  'melek', 'melike', 'melis', 'meltem', 'merve', 'meryem', 'mine', 'miray', 'muge', 'nazan',
+  'nazli', 'neha', 'nermin', 'neslihan', 'nesrin', 'nevin', 'nida', 'nihal', 'nil', 'nilay',
+  'nilufer', 'nisha', 'nur', 'nuran', 'nuray', 'nurcan', 'nurgul', 'oyku', 'ozge', 'ozlem',
+  'pelim', 'pelin', 'pinar', 'pooja', 'priya', 'priyanka', 'rabia', 'radha', 'rashmi', 'rekha',
+  'reyhan', 'ritu', 'roshni', 'rukiye', 'salma', 'samira', 'sanam', 'sana', 'sebnem', 'seda',
+  'sedef', 'seher', 'selen', 'selin', 'sema', 'semra', 'sena', 'serap', 'serpil', 'sevda',
+  'sevgi', 'sevil', 'sevim', 'seyda', 'seyma', 'shreya', 'shweta', 'sibel', 'sila', 'simge',
+  'sinem', 'sneha', 'sonal', 'sonam', 'songul', 'suheyla', 'sultan', 'sumeyye', 'sunita', 'swati',
+  'tanvi', 'tuba', 'tugba', 'tugce', 'tulay', 'tulin', 'turkan', 'ulku', 'ummu', 'yasemin',
+  'yeliz', 'yesim', 'yildiz', 'zehra', 'zeynep', 'zubeyde', 'zuleyha',
 ];
 
 const UNISEX_NAMES: readonly string[] = [
@@ -238,6 +335,7 @@ const UNISEX_NAMES: readonly string[] = [
   'zdena', 'jordan', 'taylor', 'casey', 'morgan', 'riley', 'quinn', 'avery', 'skylar', 'emery',
   'camille', 'dominique', 'claude', 'nicola', 'simone', 'sam', 'charlie', 'jamie', 'jessie',
   'jules', 'pat', 'chris', 'kris', 'lee', 'noel', 'ariel', 'sacha', 'andrea',
+  'anh', 'minh', 'thanh', 'khanh', 'binh', 'tam', 'ha', 'van', 'chi', 'maris', 'jasmin', 'deniz',
 ];
 
 function buildFirstNameIndex(): { exact: Map<string, Gender>; folded: Map<string, Gender> } {
