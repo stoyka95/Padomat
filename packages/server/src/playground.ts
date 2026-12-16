@@ -587,6 +587,40 @@ export function renderPlaygroundHtml(version: string): string {
       background: var(--term-accent);
       transform: scale(1.4);
     }
+    .key-input {
+      background: rgba(11, 11, 12, 0.92);
+      color: var(--term-ink);
+      border: 1px solid var(--term-line);
+      border-radius: 3px;
+      height: 30px;
+      padding: 0 9px;
+      width: 170px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      transition: border-color 140ms ease-out;
+    }
+    .key-input.needs-key {
+      border-color: #FF5A5A;
+    }
+    .error-banner {
+      margin: 14px;
+      padding: 12px 14px;
+      border: 1px solid rgba(255, 90, 90, 0.45);
+      background: rgba(255, 90, 90, 0.08);
+      border-radius: 3px;
+      color: var(--term-ink);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .error-banner-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #FF7A7A;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+    .st-err { background: #FF5A5A; }
 
     /* Glassy 7-case & Tabbed API panels */
     .panels-grid {
@@ -853,6 +887,10 @@ export function renderPlaygroundHtml(version: string): string {
                 </label>
                 <label title="pouzit-krestni / use_first"><input id="optFirst" type="checkbox" /> křestní</label>
                 <label title="pouzit-prijmeni / use_last"><input id="optLast" type="checkbox" checked /> příjmení</label>
+                <label title="Authorization: Bearer (potřebné při AUTH_MODE=static-key)">
+                  klíč
+                  <input id="apiKeyInput" class="key-input" type="password" autocomplete="off" placeholder="volitelný API klíč" />
+                </label>
               </div>
             </div>
           </div>
@@ -1047,6 +1085,7 @@ Beta Trade, s.r.o.</textarea>
     const optFirst = document.getElementById('optFirst');
     const optLast = document.getElementById('optLast');
     const optTitle = document.getElementById('optTitle');
+    const apiKeyInput = document.getElementById('apiKeyInput');
     const outputList = document.getElementById('outputList');
     const countLabel = document.getElementById('countLabel');
     const latencyLabel = document.getElementById('latencyLabel');
@@ -1055,6 +1094,43 @@ Beta Trade, s.r.o.</textarea>
     const selectedMetaLabel = document.getElementById('selectedMetaLabel');
     const casesBody = document.getElementById('casesBody');
     const apiCodePreview = document.getElementById('apiCodePreview');
+
+    const savedKey = sessionStorage.getItem('padomat-api-key');
+    if (savedKey) apiKeyInput.value = savedKey;
+
+    function buildHeaders() {
+      const headers = { 'content-type': 'application/json' };
+      const key = apiKeyInput.value.trim();
+      if (key) headers['authorization'] = 'Bearer ' + key;
+      return headers;
+    }
+
+    function renderError(status, message) {
+      outputList.innerHTML = '';
+      const li = document.createElement('li');
+      li.className = 'error-banner';
+      const head = document.createElement('div');
+      head.className = 'error-banner-head';
+      const sq = document.createElement('span');
+      sq.className = 'status-sq st-err';
+      const title = document.createElement('span');
+      title.textContent = status ? 'Chyba API (HTTP ' + status + ')' : 'Chyba spojení s API';
+      head.append(sq, title);
+
+      const body = document.createElement('div');
+      body.textContent = message;
+      li.append(head, body);
+
+      if (status === 401) {
+        apiKeyInput.classList.add('needs-key');
+        const hint = document.createElement('div');
+        hint.style.marginTop = '6px';
+        hint.style.color = '#8E8E98';
+        hint.textContent = 'Server vyžaduje klíč (AUTH_MODE=static-key). Zadejte PADOMAT_API_KEY do pole „klíč“ výše, nebo na Vercelu nastavte AUTH_MODE=none pro veřejné hřiště.';
+        li.appendChild(hint);
+      }
+      outputList.appendChild(li);
+    }
 
     document.querySelectorAll('[data-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1119,11 +1195,13 @@ Beta Trade, s.r.o.</textarea>
     function updateApiPreview(name) {
       const origin = window.location.origin;
       const sample = name || 'Tomáš Dvořák';
+      const hasKey = Boolean(apiKeyInput.value.trim());
       const params = new URLSearchParams({
         pad: String(currentCase),
         format: 'json',
         jmeno: sample
       });
+      if (hasKey) params.set('klic', '<VAS_KLIC>');
       if (currentGender === 'f') params.set('pohlavi', '1');
       if (currentGender === 'm') params.set('pohlavi', '2');
       if (optFirst.checked) params.set('pouzit-krestni', 'ano');
@@ -1142,12 +1220,14 @@ Beta Trade, s.r.o.</textarea>
       };
       const payloadJson = JSON.stringify(payload, null, 2);
       const payloadCompact = JSON.stringify(payload);
+      const curlAuth = hasKey ? '  -H "Authorization: Bearer <VAS_KLIC>" \\\\\\n' : '';
+      const psAuth = hasKey ? '  -Headers @{ Authorization = "Bearer <VAS_KLIC>" } \`\\n' : '';
 
       currentApiSnippets = {
         legacy: legacyUrl,
         v1: payloadJson,
-        curl: "curl -s -X POST \\"" + origin + "/v1/decline\\" \\\\\\n  -H \\"content-type: application/json\\" \\\\\\n  -d '" + payloadCompact.replace(/'/g, "'\\\\''") + "'",
-        ps: "Invoke-RestMethod -Method Post -Uri \\"" + origin + "/v1/decline\\" \`\\n  -ContentType \\"application/json; charset=utf-8\\" \`\\n  -Body '" + payloadCompact.replace(/'/g, "''") + "' | ConvertTo-Json -Depth 4"
+        curl: "curl -s -X POST \\"" + origin + "/v1/decline\\" \\\\\\n" + curlAuth + "  -H \\"content-type: application/json\\" \\\\\\n  -d '" + payloadCompact.replace(/'/g, "'\\\\''") + "'",
+        ps: "Invoke-RestMethod -Method Post -Uri \\"" + origin + "/v1/decline\\" \`\\n" + psAuth + "  -ContentType \\"application/json; charset=utf-8\\" \`\\n  -Body '" + payloadCompact.replace(/'/g, "''") + "' | ConvertTo-Json -Depth 4"
       };
       apiCodePreview.textContent = currentApiSnippets[currentApiTab] || '';
     }
@@ -1159,43 +1239,47 @@ Beta Trade, s.r.o.</textarea>
         return;
       }
       selectedNameLabel.textContent = name;
-      const rows = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(async (c) => {
-        const res = await fetch('/v1/decline', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            names: [{ name, gender: currentGender }],
-            case: c,
-            options: { use_first: true, use_greeting: 'no', use_title: 'no' }
-          })
+      try {
+        const rows = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(async (c) => {
+          const res = await fetch('/v1/decline', {
+            method: 'POST',
+            headers: buildHeaders(),
+            body: JSON.stringify({
+              names: [{ name, gender: currentGender }],
+              case: c,
+              options: { use_first: true, use_greeting: 'no', use_title: 'no' }
+            })
+          });
+          if (!res.ok) return { c, item: null };
+          const data = await res.json();
+          return { c, item: data.results && data.results[0] };
+        }));
+
+        const fifth = rows[4] && rows[4].item;
+        selectedMetaLabel.textContent = fifth
+          ? 'rod: ' + fifth.gender + ' · typ: ' + fifth.type + ' · jistota: ' + Math.round(fifth.confidence * 100) + ' %'
+          : '—';
+
+        casesBody.innerHTML = '';
+        rows.forEach(({ c, item }, i) => {
+          const tr = document.createElement('tr');
+          tr.className = 'case-row' + (c === 5 ? ' row-vocative' : '');
+          tr.style.animationDelay = (i * 22) + 'ms';
+          const tdNum = document.createElement('td');
+          tdNum.className = 'col-num';
+          tdNum.textContent = String(c);
+          const tdCase = document.createElement('td');
+          tdCase.className = 'col-case';
+          tdCase.textContent = CASE_NAMES[c];
+          const tdForm = document.createElement('td');
+          tdForm.className = 'col-form';
+          tdForm.textContent = item ? item.output : '—';
+          tr.append(tdNum, tdCase, tdForm);
+          casesBody.appendChild(tr);
         });
-        const data = await res.json();
-        return { c, item: data.results && data.results[0] };
-      }));
-
-      const fifth = rows[4] && rows[4].item;
-      if (fifth) {
-        selectedMetaLabel.textContent =
-          'rod: ' + fifth.gender + ' · typ: ' + fifth.type + ' · jistota: ' + Math.round(fifth.confidence * 100) + ' %';
+      } catch {
+        selectedMetaLabel.textContent = '—';
       }
-
-      casesBody.innerHTML = '';
-      rows.forEach(({ c, item }, i) => {
-        const tr = document.createElement('tr');
-        tr.className = 'case-row' + (c === 5 ? ' row-vocative' : '');
-        tr.style.animationDelay = (i * 22) + 'ms';
-        const tdNum = document.createElement('td');
-        tdNum.className = 'col-num';
-        tdNum.textContent = String(c);
-        const tdCase = document.createElement('td');
-        tdCase.className = 'col-case';
-        tdCase.textContent = CASE_NAMES[c];
-        const tdForm = document.createElement('td');
-        tdForm.className = 'col-form';
-        tdForm.textContent = item ? item.output : '—';
-        tr.append(tdNum, tdCase, tdForm);
-        casesBody.appendChild(tr);
-      });
     }
 
     async function runDecline() {
@@ -1212,67 +1296,90 @@ Beta Trade, s.r.o.</textarea>
 
       liveDot.classList.add('busy');
       const t0 = performance.now();
-      const res = await fetch('/v1/decline', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          names: names.map((name) => ({ name, gender: currentGender })),
-          case: currentCase,
-          options: getOptions()
-        })
-      });
-      const data = await res.json();
-      const ms = Math.max(1, Math.round(performance.now() - t0));
-      latencyLabel.textContent = ms + ' ms';
-      setTimeout(() => liveDot.classList.remove('busy'), 120);
+      try {
+        const res = await fetch('/v1/decline', {
+          method: 'POST',
+          headers: buildHeaders(),
+          body: JSON.stringify({
+            names: names.map((name) => ({ name, gender: currentGender })),
+            case: currentCase,
+            options: getOptions()
+          })
+        });
+        const ms = Math.max(1, Math.round(performance.now() - t0));
+        latencyLabel.textContent = ms + ' ms';
+        setTimeout(() => liveDot.classList.remove('busy'), 120);
 
-      lastResults = data.results || [];
-      outputList.innerHTML = '';
-      lastResults.forEach((item, idx) => {
-        const li = document.createElement('li');
-        li.className = 'output-row' + (idx === selectedIndex ? ' selected' : '');
-        li.style.animationDelay = (idx * 26) + 'ms';
-        li.addEventListener('click', () => {
-          selectedIndex = idx;
-          document.querySelectorAll('.output-row').forEach((el, i) => {
-            el.classList.toggle('selected', i === idx);
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+
+        if (!res.ok) {
+          lastResults = [];
+          const errMsg = (data && data.error) ? data.error : ('Server vrátil HTTP ' + res.status);
+          renderError(res.status, errMsg);
+          updateApiPreview(names[selectedIndex]);
+          casesBody.innerHTML = '';
+          selectedMetaLabel.textContent = 'HTTP ' + res.status;
+          return;
+        }
+
+        apiKeyInput.classList.remove('needs-key');
+        lastResults = (data && data.results) ? data.results : [];
+        outputList.innerHTML = '';
+        lastResults.forEach((item, idx) => {
+          const li = document.createElement('li');
+          li.className = 'output-row' + (idx === selectedIndex ? ' selected' : '');
+          li.style.animationDelay = (idx * 26) + 'ms';
+          li.addEventListener('click', () => {
+            selectedIndex = idx;
+            document.querySelectorAll('.output-row').forEach((el, i) => {
+              el.classList.toggle('selected', i === idx);
+            });
+            loadAllCases(item.input);
           });
-          loadAllCases(item.input);
+
+          const left = document.createElement('div');
+          const outSpan = document.createElement('span');
+          outSpan.className = 'output-text';
+          outSpan.textContent = item.output;
+          const inSpan = document.createElement('span');
+          inSpan.className = 'output-in';
+          inSpan.textContent = item.input;
+          left.append(outSpan, inSpan);
+
+          const meta = document.createElement('div');
+          meta.className = 'output-meta';
+          const copyOne = document.createElement('button');
+          copyOne.type = 'button';
+          copyOne.className = 'row-copy-btn';
+          copyOne.textContent = 'Kopírovat';
+          copyOne.addEventListener('click', (e) => {
+            e.stopPropagation();
+            copyText(item.output, 'Zkopírováno: ' + item.output);
+          });
+          const gTag = document.createElement('span');
+          gTag.className = 'gender-tag';
+          gTag.textContent = item.gender;
+          const sq = document.createElement('span');
+          sq.className = 'status-sq ' + (item.source === 'neutral' ? 'st-warn' : 'st-ok');
+          const txt = document.createElement('span');
+          txt.textContent = (item.source === 'neutral' ? 'neutrální' : item.source) + ' · ' + Math.round(item.confidence * 100) + ' %';
+          meta.append(copyOne, gTag, sq, txt);
+
+          li.append(left, meta);
+          outputList.appendChild(li);
         });
 
-        const left = document.createElement('div');
-        const outSpan = document.createElement('span');
-        outSpan.className = 'output-text';
-        outSpan.textContent = item.output;
-        const inSpan = document.createElement('span');
-        inSpan.className = 'output-in';
-        inSpan.textContent = item.input;
-        left.append(outSpan, inSpan);
-
-        const meta = document.createElement('div');
-        meta.className = 'output-meta';
-        const copyOne = document.createElement('button');
-        copyOne.type = 'button';
-        copyOne.className = 'row-copy-btn';
-        copyOne.textContent = 'Kopírovat';
-        copyOne.addEventListener('click', (e) => {
-          e.stopPropagation();
-          copyText(item.output, 'Zkopírováno: ' + item.output);
-        });
-        const gTag = document.createElement('span');
-        gTag.className = 'gender-tag';
-        gTag.textContent = item.gender;
-        const sq = document.createElement('span');
-        sq.className = 'status-sq ' + (item.source === 'neutral' ? 'st-warn' : 'st-ok');
-        const txt = document.createElement('span');
-        txt.textContent = (item.source === 'neutral' ? 'neutrální' : item.source) + ' · ' + Math.round(item.confidence * 100) + ' %';
-        meta.append(copyOne, gTag, sq, txt);
-
-        li.append(left, meta);
-        outputList.appendChild(li);
-      });
-
-      loadAllCases(names[selectedIndex]);
+        loadAllCases(names[selectedIndex]);
+      } catch (err) {
+        setTimeout(() => liveDot.classList.remove('busy'), 120);
+        lastResults = [];
+        renderError(0, err instanceof Error ? err.message : 'Nepodařilo se spojit se serverem.');
+      }
     }
 
     function schedule() {
@@ -1281,6 +1388,10 @@ Beta Trade, s.r.o.</textarea>
     }
 
     namesInput.addEventListener('input', schedule);
+    apiKeyInput.addEventListener('input', () => {
+      sessionStorage.setItem('padomat-api-key', apiKeyInput.value);
+      schedule();
+    });
     optGreeting.addEventListener('change', runDecline);
     optFirst.addEventListener('change', runDecline);
     optLast.addEventListener('change', runDecline);
