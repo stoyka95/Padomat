@@ -13,10 +13,25 @@ import type {
   UseTitleOption,
 } from '@padomat/core';
 
+/**
+ * Optional public, key-less endpoint for the web playground (POST /playground/decline).
+ * It must be given its own engine without an LLM, so anonymous traffic can never spend LLM credit.
+ */
+export interface PlaygroundConfig {
+  engine: PadomatEngine;
+  /** Max names per request (default 20). */
+  maxNames?: number;
+  /** Max length of one name (default 100). */
+  maxNameLength?: number;
+  /** Max requests per client per minute (default 120). Best effort: counted per server instance. */
+  maxRequestsPerMinute?: number;
+}
+
 export interface ServerAppConfig {
   engine: PadomatEngine;
   hooks?: Hooks;
   version?: string;
+  playground?: PlaygroundConfig;
 }
 
 export type AuthMode = 'none' | 'static-key';
@@ -136,13 +151,83 @@ function parseLegacyPossessive(raw: string | null): PossessiveGender | null {
   return (POSSESSIVE_VALUES as readonly string[]).includes(raw) ? (raw as PossessiveGender) : null;
 }
 
+type V1DeclineBody = z.infer<typeof V1DeclineBodySchema>;
+
+function v1DeclineOptions(body: V1DeclineBody): DeclineOptions {
+  return {
+    greetingMale: body.options?.greeting_male ?? 'pane',
+    greetingFemale: body.options?.greeting_female ?? 'paní',
+    greetingCompany: body.options?.greeting_company ?? 'Vážení',
+    useFirst: body.options?.use_first ?? false,
+    useLast: body.options?.use_last ?? true,
+    useGreeting: body.options?.use_greeting ?? 'yes',
+    useTitle: body.options?.use_title ?? 'standalone',
+    possessive: body.options?.possessive ?? null,
+    neutral: body.options?.neutral ?? 'Dobrý den',
+    minConfidence: body.options?.min_confidence ?? 0.8,
+  };
+}
+
+async function runV1Decline(engine: PadomatEngine, body: V1DeclineBody) {
+  const defaultGender = body.gender ?? body.options?.gender ?? null;
+  return engine.declineBatch(
+    body.names.map((n) => ({ name: n.name, gender: n.gender ?? defaultGender })),
+    body.case as CaseOrGender,
+    v1DeclineOptions(body),
+  );
+}
+
+type V1Results = Awaited<ReturnType<typeof runV1Decline>>;
+
+function v1ResultsJson(results: V1Results) {
+  return {
+    results: results.map((r) => ({
+      input: r.input,
+      output: r.output,
+      gender: r.gender,
+      type: r.type,
+      confidence: Number(r.confidence.toFixed(3)),
+      source: r.source,
+      needs_review: r.needsReview,
+    })),
+  };
+}
+
+/** Fixed-window per-key rate limiter kept in memory (best effort in serverless). */
+function createRateLimiter(max: number, windowMs: number) {
+  const windows = new Map<string, { count: number; resetAt: number }>();
+  return (key: string, now: number = Date.now()): { allowed: boolean; retryAfterSec: number } => {
+    if (windows.size > 5000) {
+      for (const [k, w] of windows) if (w.resetAt <= now) windows.delete(k);
+    }
+    const current = windows.get(key);
+    if (!current || current.resetAt <= now) {
+      windows.set(key, { count: 1, resetAt: now + windowMs });
+      return { allowed: true, retryAfterSec: 0 };
+    }
+    current.count += 1;
+    if (current.count > max) {
+      return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((current.resetAt - now) / 1000)) };
+    }
+    return { allowed: true, retryAfterSec: 0 };
+  };
+}
+
+function clientKey(req: Request): string {
+  const real = req.headers.get('x-real-ip');
+  if (real) return real.trim();
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0]!.trim();
+  return 'unknown';
+}
+
 export function createApp(config: ServerAppConfig): Hono {
   const app = new Hono();
   const hooks = config.hooks ?? createDefaultHooks({ authMode: 'none' });
   const version = config.version ?? '0.1.0';
 
   app.get('/', (c) => {
-    return c.html(renderPlaygroundHtml(version));
+    return c.html(renderPlaygroundHtml(version, { publicPlayground: Boolean(config.playground) }));
   });
 
   app.get('/healthz', (c) => {
@@ -286,25 +371,7 @@ export function createApp(config: ServerAppConfig): Hono {
       return c.json({ error: msg }, 402);
     }
 
-    const opts: DeclineOptions = {
-      greetingMale: body.options?.greeting_male ?? 'pane',
-      greetingFemale: body.options?.greeting_female ?? 'paní',
-      greetingCompany: body.options?.greeting_company ?? 'Vážení',
-      useFirst: body.options?.use_first ?? false,
-      useLast: body.options?.use_last ?? true,
-      useGreeting: body.options?.use_greeting ?? 'yes',
-      useTitle: body.options?.use_title ?? 'standalone',
-      possessive: body.options?.possessive ?? null,
-      neutral: body.options?.neutral ?? 'Dobrý den',
-      minConfidence: body.options?.min_confidence ?? 0.8,
-    };
-
-    const defaultGender = body.gender ?? body.options?.gender ?? null;
-    const results = await config.engine.declineBatch(
-      body.names.map((n) => ({ name: n.name, gender: n.gender ?? defaultGender })),
-      body.case as CaseOrGender,
-      opts,
-    );
+    const results = await runV1Decline(config.engine, body);
 
     await hooks.afterProcess?.(principal, {
       endpoint: '/v1/decline',
@@ -318,18 +385,57 @@ export function createApp(config: ServerAppConfig): Hono {
       status: 200,
     });
 
-    return c.json({
-      results: results.map((r) => ({
-        input: r.input,
-        output: r.output,
-        gender: r.gender,
-        type: r.type,
-        confidence: Number(r.confidence.toFixed(3)),
-        source: r.source,
-        needs_review: r.needsReview,
-      })),
-    });
+    return c.json(v1ResultsJson(results));
   });
+
+  // Public playground endpoint: no key, no LLM, small limits (TECH.md 4.4)
+  if (config.playground) {
+    const pg = config.playground;
+    const maxNames = pg.maxNames ?? 20;
+    const maxNameLength = pg.maxNameLength ?? 100;
+    const limiter = createRateLimiter(pg.maxRequestsPerMinute ?? 120, 60_000);
+
+    app.post('/playground/decline', async (c) => {
+      const rate = limiter(clientKey(c.req.raw));
+      if (!rate.allowed) {
+        return c.json(
+          { error: 'Příliš mnoho požadavků z hřiště. Zkuste to za chvíli, nebo použijte API s klíčem.' },
+          429,
+          { 'retry-after': String(rate.retryAfterSec) },
+        );
+      }
+
+      const contentLength = Number(c.req.header('content-length') ?? '0');
+      if (contentLength > 16_000) {
+        return c.json({ error: 'Vstup je příliš dlouhý.' }, 413);
+      }
+
+      let rawBody: unknown;
+      try {
+        rawBody = await c.req.json();
+      } catch {
+        return c.json({ error: 'Neplatný JSON v těle požadavku.' }, 400);
+      }
+
+      const parsed = V1DeclineBodySchema.safeParse(rawBody);
+      if (!parsed.success) {
+        return c.json({ error: 'Neplatné parametry požadavku.', details: parsed.error.flatten() }, 400);
+      }
+
+      const body = parsed.data;
+      if (body.names.length > maxNames) {
+        return c.json(
+          { error: `Hřiště zpracuje najednou nejvýše ${maxNames} jmen. Pro víc použijte API s klíčem.` },
+          413,
+        );
+      }
+      if (body.names.some((n) => n.name.length > maxNameLength)) {
+        return c.json({ error: `Jméno může mít v hřišti nejvýše ${maxNameLength} znaků.` }, 413);
+      }
+
+      return c.json(v1ResultsJson(await runV1Decline(pg.engine, body)));
+    });
+  }
 
   return app;
 }

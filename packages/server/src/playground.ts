@@ -3,7 +3,7 @@
  * Technical-minimalist base with refined glassmorphism, subtle warm mini-gradients,
  * preset chips, tabbed live API snippets, per-row copy, and smooth micro-animations.
  */
-export function renderPlaygroundHtml(version: string): string {
+export function renderPlaygroundHtml(version: string, opts: { publicPlayground?: boolean } = {}): string {
   return `<!doctype html>
 <html lang="cs">
 <head>
@@ -1098,6 +1098,13 @@ Beta Trade, s.r.o.</textarea>
     const savedKey = sessionStorage.getItem('padomat-api-key');
     if (savedKey) apiKeyInput.value = savedKey;
 
+    // Public mode: without a key the playground uses the key-less, rules-only endpoint.
+    // With a key it calls the real API (including the LLM fallback, if configured).
+    const PUBLIC_PLAYGROUND = ${opts.publicPlayground ? 'true' : 'false'};
+    function declineUrl() {
+      return PUBLIC_PLAYGROUND && !apiKeyInput.value.trim() ? '/playground/decline' : '/v1/decline';
+    }
+
     function buildHeaders() {
       const headers = { 'content-type': 'application/json' };
       const key = apiKeyInput.value.trim();
@@ -1126,7 +1133,9 @@ Beta Trade, s.r.o.</textarea>
         const hint = document.createElement('div');
         hint.style.marginTop = '6px';
         hint.style.color = '#8E8E98';
-        hint.textContent = 'Server vyžaduje klíč (AUTH_MODE=static-key). Zadejte PADOMAT_API_KEY do pole „klíč“ výše, nebo na Vercelu nastavte AUTH_MODE=none pro veřejné hřiště.';
+        hint.textContent = PUBLIC_PLAYGROUND
+          ? 'Zadaný klíč není platný. Smažte ho z pole „klíč“ a hřiště poběží bez klíče (jen pravidla a slovník, bez LLM).'
+          : 'Server vyžaduje klíč (AUTH_MODE=static-key). Zadejte PADOMAT_API_KEY do pole „klíč“ výše.';
         li.appendChild(hint);
       }
       outputList.appendChild(li);
@@ -1241,7 +1250,7 @@ Beta Trade, s.r.o.</textarea>
       selectedNameLabel.textContent = name;
       try {
         const rows = await Promise.all([1, 2, 3, 4, 5, 6, 7].map(async (c) => {
-          const res = await fetch('/v1/decline', {
+          const res = await fetch(declineUrl(), {
             method: 'POST',
             headers: buildHeaders(),
             body: JSON.stringify({
@@ -1297,7 +1306,7 @@ Beta Trade, s.r.o.</textarea>
       liveDot.classList.add('busy');
       const t0 = performance.now();
       try {
-        const res = await fetch('/v1/decline', {
+        const res = await fetch(declineUrl(), {
           method: 'POST',
           headers: buildHeaders(),
           body: JSON.stringify({

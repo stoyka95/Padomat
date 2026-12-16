@@ -25,6 +25,7 @@ function loadSeed(): NameTokenInput[] {
 
 const handler = createSupabaseHandler({
   store: new MemoryNameStore(loadSeed()),
+  playgroundStore: new MemoryNameStore(loadSeed()),
   env: process.env,
 });
 

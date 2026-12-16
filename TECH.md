@@ -102,6 +102,7 @@ Výchozí `Hooks` v lokálním režimu: `AUTH_MODE=none` (jen `localhost`) nebo 
 | Lokální server | `padomat serve` nebo Docker | SQLite | žádná / statický klíč | volitelný |
 | Server na VPS | Docker | SQLite nebo Postgres | statický klíč | volitelný |
 | Hostovaná služba | Supabase Edge Function | Postgres (Supabase) | klíče, tenanti, kredity (hosted) | konfigurovatelný |
+| Vercel | `api/index.ts` + `vercel.json` (serverless funkce) | paměť se seed slovníkem (nebo Postgres) | statický klíč, volitelné veřejné hřiště | volitelný |
 | Cloudflare Workers | později | zvolit (např. D1) | dle potřeby | konfigurovatelný |
 
 Lokálně se žádná jména nikam neodesílají, pokud není nakonfigurován LLM. S lokálním modelem (např. Ollama přes `openai-compatible`) neopouštějí počítač ani pak.
@@ -238,6 +239,16 @@ Vlastní příklady v `tests/compat/`. Správnost tvarů musí potvrdit rodilý 
 | `pad=5&jmeno=Jana Nováková\|Tomáš Dvořák` | `paní Nováková\|pane Dvořáku` |
 
 Případy s parametrem `pohlavi` u obourodých křestních jmen doplnit až s ověřenými příklady.
+
+### 4.4 Veřejné hřiště (`POST /playground/decline`)
+
+Volitelný endpoint pro webové hřiště, který nevyžaduje klíč. Je **ve výchozím stavu vypnutý** a zapíná se jen v obalu `createSupabaseHandler` proměnnou `PADOMAT_PUBLIC_PLAYGROUND=true` (nebo předáním `playground` do `createApp`).
+
+- Tělo a odpověď jsou stejné jako u `POST /v1/decline`.
+- Používá **vlastní engine bez LLM** (jen slovník a pravidla), takže anonymní provoz nikdy nespotřebovává kredit LLM. Vlastní úložiště se na hlavní nesdílí.
+- Limity: nejvýše 20 jmen na požadavek, nejvýše 100 znaků na jméno, tělo do 16 kB. Překročení vrací `413`.
+- Omezení počtu požadavků na klienta (podle `x-real-ip` / `x-forwarded-for`), výchozí 120 za minutu, nastavitelné `PADOMAT_PLAYGROUND_RATE_LIMIT`. Při překročení `429` s hlavičkou `Retry-After`. Počítá se v paměti jedné instance, v serverless prostředí jde tedy o best effort ochranu, ne o tvrdý limit.
+- `GET /api` a `POST /v1/decline` zůstávají chráněné klíčem. Hřiště bez zadaného klíče volá `/playground/decline`, se zadaným klíčem volá `/v1/decline`.
 
 ## 5. Pipeline zpracování jednoho jména
 
