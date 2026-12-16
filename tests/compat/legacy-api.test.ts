@@ -69,7 +69,16 @@ describe('Legacy /api compatibility (TECH.md 4.3)', () => {
   });
 });
 
-describe('API v1 (/v1/decline & /healthz)', () => {
+describe('API v1 (/v1/decline, /healthz & / playground)', () => {
+  it('serves local playground HTML on GET /', async () => {
+    const res = await app.request('/');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/html');
+    const html = await res.text();
+    expect(html).toContain('pádomat');
+    expect(html).toContain('01 / HŘIŠTĚ');
+  });
+
   it('returns healthz status', async () => {
     const res = await app.request('/healthz');
     expect(res.status).toBe(200);

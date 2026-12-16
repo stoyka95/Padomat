@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { renderPlaygroundHtml } from './playground.js';
 import type {
   CaseOrGender,
   DeclineOptions,
@@ -135,6 +136,10 @@ export function createApp(config: ServerAppConfig): Hono {
   const app = new Hono();
   const hooks = config.hooks ?? createDefaultHooks({ authMode: 'none' });
   const version = config.version ?? '0.1.0';
+
+  app.get('/', (c) => {
+    return c.html(renderPlaygroundHtml(version));
+  });
 
   app.get('/healthz', (c) => {
     return c.json({ status: 'ok', version });
