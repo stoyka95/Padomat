@@ -127,4 +127,27 @@ describe('API v1 (/v1/decline, /healthz & / playground)', () => {
     });
     expect(bad.status).toBe(400);
   });
+
+  it('supports explicit gender override in legacy /api (pohlavi) and POST /v1/decline', async () => {
+    // Legacy numeric and alias gender values
+    expect(await (await app.request('/api?pad=5&jmeno=Alex Novák&pohlavi=2')).text()).toBe('pane Nováku');
+    expect(await (await app.request('/api?pad=5&jmeno=Alex Novák&pohlavi=1')).text()).toBe('paní Novák');
+    expect(await (await app.request('/api?pad=5&jmeno=Alex Novák&pohlavi=m')).text()).toBe('pane Nováku');
+    expect(await (await app.request('/api?pad=5&jmeno=Alex Novák&pohlavi=f')).text()).toBe('paní Novák');
+
+    // v1 top-level gender override
+    const v1Top = await app.request('/v1/decline', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        names: [{ name: 'Alex Novák' }],
+        case: 5,
+        gender: 'm',
+      }),
+    });
+    expect(v1Top.status).toBe(200);
+    const body = (await v1Top.json()) as { results: Array<{ output: string; gender: string }> };
+    expect(body.results[0]?.gender).toBe('m');
+    expect(body.results[0]?.output).toBe('pane Nováku');
+  });
 });

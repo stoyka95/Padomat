@@ -46,8 +46,10 @@ const V1DeclineBodySchema = z.object({
     .min(1)
     .max(MAX_V1_NAMES),
   case: z.number().int().min(0).max(7).default(5),
+  gender: z.enum(['m', 'f', 'fm']).nullable().optional(),
   options: z
     .object({
+      gender: z.enum(['m', 'f', 'fm']).nullable().optional(),
       greeting_male: z.string().max(64).optional(),
       greeting_female: z.string().max(64).optional(),
       greeting_company: z.string().max(64).optional(),
@@ -102,8 +104,10 @@ export function createDefaultHooks(opts: { authMode?: AuthMode; staticKey?: stri
 }
 
 function parseLegacyGender(raw: string | null): Gender | null {
-  if (raw === '1') return 'f';
-  if (raw === '2') return 'm';
+  if (!raw) return null;
+  const norm = raw.trim().toLowerCase();
+  if (norm === '1' || norm === 'f' || norm === 'zena' || norm === 'žena') return 'f';
+  if (norm === '2' || norm === 'm' || norm === 'muz' || norm === 'muž') return 'm';
   return null;
 }
 
@@ -295,8 +299,9 @@ export function createApp(config: ServerAppConfig): Hono {
       minConfidence: body.options?.min_confidence ?? 0.8,
     };
 
+    const defaultGender = body.gender ?? body.options?.gender ?? null;
     const results = await config.engine.declineBatch(
-      body.names.map((n) => ({ name: n.name, gender: n.gender ?? null })),
+      body.names.map((n) => ({ name: n.name, gender: n.gender ?? defaultGender })),
       body.case as CaseOrGender,
       opts,
     );

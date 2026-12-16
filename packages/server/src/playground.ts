@@ -1,7 +1,7 @@
 /**
  * Local Playground HTML UI served on GET / by @padomat/server.
- * Styled strictly according to DESIGN.md (technical minimalism, hairline grid,
- * Geist/Inter + JetBrains Mono, signal orange #FF5A1F, dark terminal).
+ * Technical-minimalist base with refined glassmorphism, subtle warm mini-gradients,
+ * interactive gender override, live API preview, and smooth micro-animations.
  */
 export function renderPlaygroundHtml(version: string): string {
   return `<!doctype html>
@@ -16,23 +16,28 @@ export function renderPlaygroundHtml(version: string): string {
   <style>
     :root {
       --bg: #F5F5F2;
-      --surface: #FFFFFF;
+      --surface: rgba(255, 255, 255, 0.78);
+      --surface-solid: #FFFFFF;
+      --header-bg: rgba(245, 245, 242, 0.78);
       --ink: #0F0F10;
       --muted: #6B6B70;
-      --line: #D9D9D4;
-      --line-strong: #0F0F10;
+      --line: rgba(15, 15, 16, 0.12);
+      --line-strong: rgba(15, 15, 16, 0.85);
       --accent: #FF5A1F;
+      --accent-2: #FF8A4C;
       --accent-ink: #C2410C;
       --on-accent: #0F0F10;
       --ok: #1F9D55;
       --warn: #D99100;
       --danger: #D93636;
-      --term-bg: #0B0B0C;
-      --term-surface: #111113;
+      --glow: rgba(255, 90, 31, 0.08);
+      --term-bg: rgba(11, 11, 12, 0.92);
+      --term-surface: rgba(22, 22, 26, 0.78);
       --term-ink: #EDEDEE;
       --term-muted: #8A8A92;
-      --term-line: #25252A;
+      --term-line: rgba(255, 255, 255, 0.1);
       --term-accent: #FF6A33;
+      --term-accent-2: #FF945E;
       --term-accent-ink: #FF8A5C;
       --font-sans: 'Geist Sans', 'Inter', system-ui, -apple-system, sans-serif;
       --font-mono: 'Geist Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
@@ -40,29 +45,38 @@ export function renderPlaygroundHtml(version: string): string {
 
     .dark {
       --bg: #0B0B0C;
-      --surface: #111113;
+      --surface: rgba(20, 20, 24, 0.72);
+      --surface-solid: #111113;
+      --header-bg: rgba(11, 11, 12, 0.76);
       --ink: #EDEDEE;
       --muted: #8A8A92;
-      --line: #25252A;
-      --line-strong: #EDEDEE;
+      --line: rgba(255, 255, 255, 0.11);
+      --line-strong: rgba(237, 237, 238, 0.82);
       --accent: #FF6A33;
+      --accent-2: #FF945E;
       --accent-ink: #FF8A5C;
       --on-accent: #0B0B0C;
       --ok: #3DBE7A;
       --warn: #F2B230;
       --danger: #FF5A5A;
+      --glow: rgba(255, 106, 51, 0.12);
     }
 
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
-      background: var(--bg);
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(640px 320px at 14% -6%, var(--glow), transparent 70%),
+        radial-gradient(520px 280px at 88% 12%, var(--glow), transparent 72%);
+      background-attachment: fixed;
       color: var(--ink);
       font-family: var(--font-sans);
       font-size: 16px;
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
+      transition: background-color 180ms ease-out, color 180ms ease-out;
     }
 
     a {
@@ -82,8 +96,14 @@ export function renderPlaygroundHtml(version: string): string {
       padding: 0 24px;
     }
 
-    /* Header */
+    /* Sticky glass header */
     header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--header-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--line-strong);
     }
     .header-inner {
@@ -104,11 +124,16 @@ export function renderPlaygroundHtml(version: string): string {
       text-decoration: none;
     }
     .logo-mark {
-      width: 8px;
-      height: 8px;
-      background: var(--accent);
+      width: 9px;
+      height: 9px;
+      border-radius: 1px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
       display: inline-block;
       flex-shrink: 0;
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .logo:hover .logo-mark {
+      transform: scale(1.22) rotate(12deg);
     }
     nav {
       display: flex;
@@ -119,54 +144,76 @@ export function renderPlaygroundHtml(version: string): string {
     nav a {
       color: var(--ink);
       text-decoration: none;
+      transition: color 140ms ease-out;
     }
     nav a:hover {
       color: var(--accent-ink);
     }
     .btn-ghost {
-      background: transparent;
+      background: var(--surface);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       color: var(--ink);
       border: 1px solid var(--line);
-      border-radius: 2px;
+      border-radius: 3px;
       height: 36px;
       min-width: 40px;
       padding: 0 12px;
       font-family: var(--font-mono);
       font-size: 12px;
       cursor: pointer;
-      transition: background 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out;
+      transition: background 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out, transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .btn-ghost:hover {
       border-color: var(--ink);
       background: var(--ink);
       color: var(--bg);
     }
+    .btn-ghost:active {
+      transform: scale(0.96);
+    }
 
-    /* Hero */
+    /* Sections */
     .section {
-      border-bottom: 1px solid var(--line-strong);
-      padding: 40px 0;
+      border-bottom: 1px solid var(--line);
+      padding: 36px 0;
+      animation: fadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .section-tag {
       font-family: var(--font-mono);
       font-size: 11px;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--muted);
-      margin-bottom: 16px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-tag::before {
+      content: '';
+      width: 14px;
+      height: 1px;
+      background: linear-gradient(90deg, var(--accent), transparent);
     }
     .hero-title {
-      font-size: clamp(32px, 5vw, 56px);
+      font-size: clamp(32px, 5vw, 54px);
       line-height: 1.05;
       font-weight: 500;
       letter-spacing: -0.025em;
-      margin: 0 0 16px 0;
-      max-width: 18ch;
+      margin: 0 0 14px 0;
+      max-width: 20ch;
+    }
+    .hero-accent {
+      background: linear-gradient(90deg, var(--accent-ink), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
     }
     .hero-sub {
       color: var(--muted);
-      margin: 0 0 24px 0;
-      max-width: 62ch;
+      margin: 0 0 22px 0;
+      max-width: 64ch;
     }
     .cmd-box {
       display: flex;
@@ -174,37 +221,56 @@ export function renderPlaygroundHtml(version: string): string {
       justify-content: space-between;
       gap: 12px;
       background: var(--surface);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border: 1px solid var(--line);
-      border-radius: 2px;
+      border-radius: 4px;
       padding: 6px 6px 6px 14px;
-      max-width: 620px;
+      max-width: 640px;
       font-family: var(--font-mono);
       font-size: 14px;
+      transition: border-color 160ms ease-out, transform 160ms ease-out;
+    }
+    .cmd-box:hover {
+      border-color: var(--accent);
     }
     .cmd-box code {
       overflow-x: auto;
       white-space: nowrap;
     }
     .cmd-prompt {
-      color: var(--muted);
+      color: var(--accent-ink);
       margin-right: 8px;
       user-select: none;
+      font-weight: 600;
     }
     .meta-row {
-      margin-top: 16px;
+      margin-top: 14px;
       font-family: var(--font-mono);
       font-size: 12px;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
     }
 
-    /* Terminal Playground (always dark per DESIGN.md) */
+    /* Glassy Dark Terminal Playground */
     .terminal {
       background: var(--term-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       color: var(--term-ink);
       border: 1px solid var(--term-line);
-      border-radius: 2px;
+      border-radius: 4px;
       font-family: var(--font-mono);
+      overflow: hidden;
+      position: relative;
+    }
+    .terminal::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(255, 106, 51, 0.55), transparent);
+      pointer-events: none;
     }
     .term-bar {
       display: flex;
@@ -226,28 +292,60 @@ export function renderPlaygroundHtml(version: string): string {
       letter-spacing: 0.06em;
       text-transform: uppercase;
       color: var(--term-muted);
-      margin-right: 8px;
+      margin-right: 6px;
     }
     .case-btn {
       width: 36px;
       height: 36px;
       border: 1px solid var(--term-line);
-      border-radius: 2px;
-      background: transparent;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.02);
       color: var(--term-ink);
       font-family: var(--font-mono);
       font-size: 13px;
       font-variant-numeric: tabular-nums;
       cursor: pointer;
-      transition: background 120ms ease-out, color 120ms ease-out;
+      transition: background 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out, transform 130ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .case-btn:hover {
-      border-color: var(--term-ink);
+      border-color: rgba(255, 255, 255, 0.45);
+      transform: translateY(-1px);
+    }
+    .case-btn:active {
+      transform: scale(0.92);
     }
     .case-btn[aria-pressed="true"] {
-      background: var(--term-accent);
+      background: linear-gradient(135deg, var(--term-accent), var(--term-accent-2));
       border-color: var(--term-accent);
       color: #0B0B0C;
+      font-weight: 600;
+      animation: popIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .gender-group {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--term-line);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .gender-btn {
+      height: 32px;
+      padding: 0 10px;
+      border: none;
+      border-right: 1px solid var(--term-line);
+      background: transparent;
+      color: var(--term-muted);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: background 140ms ease-out, color 140ms ease-out;
+    }
+    .gender-btn:last-child { border-right: none; }
+    .gender-btn:hover { color: var(--term-ink); background: rgba(255,255,255,0.05); }
+    .gender-btn[aria-pressed="true"] {
+      background: rgba(255, 106, 51, 0.18);
+      color: var(--term-accent-ink);
       font-weight: 600;
     }
 
@@ -264,22 +362,27 @@ export function renderPlaygroundHtml(version: string): string {
       align-items: center;
       gap: 6px;
       cursor: pointer;
+      user-select: none;
+    }
+    .term-controls input[type="checkbox"] {
+      accent-color: var(--term-accent);
     }
     .term-controls select {
-      background: var(--term-bg);
+      background: rgba(11, 11, 12, 0.9);
       color: var(--term-ink);
       border: 1px solid var(--term-line);
-      border-radius: 2px;
+      border-radius: 3px;
       height: 32px;
       padding: 0 8px;
       font-family: var(--font-mono);
       font-size: 12px;
+      cursor: pointer;
     }
 
     .term-grid {
       display: grid;
       grid-template-columns: 1fr 1.25fr;
-      min-height: 260px;
+      min-height: 268px;
     }
     @media (max-width: 820px) {
       .term-grid { grid-template-columns: 1fr; }
@@ -301,6 +404,7 @@ export function renderPlaygroundHtml(version: string): string {
       border-bottom: 1px solid var(--term-line);
       display: flex;
       justify-content: space-between;
+      align-items: center;
     }
     .term-textarea {
       flex: 1;
@@ -312,7 +416,7 @@ export function renderPlaygroundHtml(version: string): string {
       padding: 14px;
       font-family: var(--font-mono);
       font-size: 14px;
-      line-height: 1.7;
+      line-height: 1.75;
       resize: vertical;
     }
     .term-output-pane {
@@ -320,7 +424,7 @@ export function renderPlaygroundHtml(version: string): string {
       flex-direction: column;
     }
     .output-list {
-      padding: 8px 0;
+      padding: 6px 0;
       margin: 0;
       list-style: none;
       font-size: 14px;
@@ -330,14 +434,19 @@ export function renderPlaygroundHtml(version: string): string {
       grid-template-columns: minmax(0, 1fr) auto;
       gap: 12px;
       align-items: center;
-      padding: 8px 14px;
+      padding: 9px 14px;
       border-bottom: 1px solid var(--term-line);
       cursor: pointer;
+      transition: background 140ms ease-out, padding-left 140ms ease-out;
+      animation: rowIn 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .output-row:last-child { border-bottom: none; }
-    .output-row:hover { background: var(--term-surface); }
+    .output-row:hover {
+      background: rgba(255, 255, 255, 0.04);
+      padding-left: 18px;
+    }
     .output-row.selected {
-      background: var(--term-surface);
+      background: linear-gradient(90deg, rgba(255, 106, 51, 0.12), rgba(255, 255, 255, 0.02));
       box-shadow: inset 2px 0 0 var(--term-accent);
     }
     .output-text {
@@ -352,26 +461,65 @@ export function renderPlaygroundHtml(version: string): string {
     .output-meta {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       font-size: 11px;
       color: var(--term-muted);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
+    .gender-tag {
+      border: 1px solid var(--term-line);
+      border-radius: 2px;
+      padding: 1px 5px;
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--term-ink);
+    }
     .status-sq {
       width: 8px;
       height: 8px;
+      border-radius: 1px;
       display: inline-block;
     }
     .st-ok { background: #3DBE7A; }
     .st-warn { background: #F2B230; }
 
-    /* 7-case table */
-    .cases-panel {
-      margin-top: 24px;
+    .live-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #3DBE7A;
+      margin-right: 6px;
+      vertical-align: middle;
+      transition: transform 160ms ease-out, background 160ms ease-out;
+    }
+    .live-dot.busy {
+      background: var(--term-accent);
+      transform: scale(1.4);
+    }
+
+    /* Glassy 7-case & API panels */
+    .panels-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 20px;
+      margin-top: 20px;
+    }
+    @media (max-width: 900px) {
+      .panels-grid { grid-template-columns: 1fr; }
+    }
+    .glass-panel {
       background: var(--surface);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border: 1px solid var(--line);
-      border-radius: 2px;
+      border-radius: 4px;
+      overflow: hidden;
+      transition: border-color 160ms ease-out;
+    }
+    .glass-panel:hover {
+      border-color: rgba(255, 90, 31, 0.35);
     }
     .cases-head {
       padding: 10px 14px;
@@ -379,6 +527,7 @@ export function renderPlaygroundHtml(version: string): string {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 10px;
       font-family: var(--font-mono);
       font-size: 12px;
       color: var(--muted);
@@ -403,24 +552,86 @@ export function renderPlaygroundHtml(version: string): string {
       color: var(--muted);
       font-weight: 500;
     }
+    .case-row {
+      animation: fadeRow 180ms ease-out both;
+    }
     .col-num {
       font-family: var(--font-mono);
       color: var(--muted);
-      width: 48px;
+      width: 44px;
     }
     .col-case {
       color: var(--muted);
-      width: 160px;
+      width: 140px;
     }
     .col-form {
       font-family: var(--font-mono);
     }
     tr.row-vocative {
+      background: linear-gradient(90deg, var(--glow), transparent);
       box-shadow: inset 3px 0 0 var(--accent);
     }
     tr.row-vocative .col-form {
       font-weight: 600;
       color: var(--accent-ink);
+    }
+
+    /* Live API snippet box */
+    .api-preview {
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.65;
+    }
+    .api-snippet-block {
+      margin-bottom: 14px;
+    }
+    .api-snippet-block:last-child { margin-bottom: 0; }
+    .api-snippet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .api-pre {
+      margin: 0;
+      padding: 10px 12px;
+      background: #0B0B0C;
+      color: #EDEDEE;
+      border: 1px solid var(--term-line);
+      border-radius: 3px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 50;
+      background: rgba(15, 15, 16, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #EDEDEE;
+      border: 1px solid rgba(255, 106, 51, 0.5);
+      border-radius: 4px;
+      padding: 10px 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      opacity: 0;
+      transform: translateY(10px) scale(0.96);
+      pointer-events: none;
+      transition: opacity 160ms ease-out, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
     }
 
     footer {
@@ -432,6 +643,31 @@ export function renderPlaygroundHtml(version: string): string {
       flex-wrap: wrap;
       justify-content: space-between;
       gap: 12px;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes rowIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeRow {
+      from { opacity: 0; transform: translateX(-4px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.9); }
+      65% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
     }
   </style>
 </head>
@@ -454,13 +690,13 @@ export function renderPlaygroundHtml(version: string): string {
   <main>
     <section class="section">
       <div class="wrap">
-        <h1 class="hero-title">Skloňování českých jmen. Lokálně, bez účtu.</h1>
-        <p class="hero-sub">Napište jméno a&nbsp;uvidíte pátý pád pro oslovení i&nbsp;všech sedm pádů. Běží lokálně na vašem stroji přes API na tomto serveru.</p>
+        <h1 class="hero-title">Skloňování českých i&nbsp;cizích jmen. <span class="hero-accent">Lokálně.</span></h1>
+        <p class="hero-sub">Napište jméno a&nbsp;uvidíte pátý pád pro oslovení i&nbsp;všech sedm pádů. U&nbsp;nejednoznačných jmen lze rod určit přímo parametrem v&nbsp;rozhraní i&nbsp;v&nbsp;API.</p>
         <div class="cmd-box">
           <code><span class="cmd-prompt">$</span>padomat "Tomáš Dvořák" --pad 5</code>
           <button class="btn-ghost" type="button" data-copy='padomat "Tomáš Dvořák" --pad 5'>Kopírovat</button>
         </div>
-        <div class="meta-row">v${version} · MIT · 7 pádů · SQLite · LLM volitelný</div>
+        <div class="meta-row">v${version} · MIT · 7 pádů · SQLite · české i&nbsp;zahraniční slovníky · LLM volitelný</div>
       </div>
     </section>
 
@@ -480,7 +716,13 @@ export function renderPlaygroundHtml(version: string): string {
               <button class="case-btn" type="button" data-case="6" aria-pressed="false">6</button>
               <button class="case-btn" type="button" data-case="7" aria-pressed="false">7</button>
             </div>
+
             <div class="term-controls">
+              <div class="gender-group" role="group" aria-label="Určení rodu">
+                <button class="gender-btn" type="button" data-gender="" aria-pressed="true">rod: auto</button>
+                <button class="gender-btn" type="button" data-gender="m" aria-pressed="false">muž (m)</button>
+                <button class="gender-btn" type="button" data-gender="f" aria-pressed="false">žena (f)</button>
+              </div>
               <label><input id="optGreeting" type="checkbox" checked /> oslovení</label>
               <label><input id="optFirst" type="checkbox" /> křestní</label>
               <label>
@@ -504,13 +746,13 @@ export function renderPlaygroundHtml(version: string): string {
               <textarea id="namesInput" class="term-textarea" spellcheck="false" aria-label="Seznam jmen">Tomáš Dvořák
 Jana Nováková
 Ing. Pavel Beneš
-Petr Svoboda
+Mykola Kovalenko
 Beta Trade, s.r.o.</textarea>
             </div>
 
             <div class="term-output-pane">
               <div class="pane-head">
-                <span>Výstup</span>
+                <span><span id="liveDot" class="live-dot" aria-hidden="true"></span>Výstup</span>
                 <span id="latencyLabel">—</span>
               </div>
               <ul id="outputList" class="output-list" aria-live="polite"></ul>
@@ -518,55 +760,46 @@ Beta Trade, s.r.o.</textarea>
           </div>
         </div>
 
-        <div class="cases-panel">
-          <div class="cases-head">
-            <span>TABULKA PÁDŮ (1–7) · <strong id="selectedNameLabel">Tomáš Dvořák</strong></span>
-            <span id="selectedMetaLabel">—</span>
+        <div class="panels-grid">
+          <div class="glass-panel">
+            <div class="cases-head">
+              <span>TABULKA PÁDŮ (1–7) · <strong id="selectedNameLabel">Tomáš Dvořák</strong></span>
+              <span id="selectedMetaLabel">—</span>
+            </div>
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th class="col-num">#</th>
+                  <th class="col-case">Pád</th>
+                  <th>Tvar</th>
+                </tr>
+              </thead>
+              <tbody id="casesBody"></tbody>
+            </table>
           </div>
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th class="col-num">#</th>
-                <th class="col-case">Pád</th>
-                <th>Tvar</th>
-              </tr>
-            </thead>
-            <tbody id="casesBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
 
-    <section id="api" class="section">
-      <div class="wrap">
-        <div class="section-tag">02 / API KONCOVÉ BODY</div>
-        <div class="cases-panel" style="margin-top: 0;">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Metoda</th>
-                <th>Cesta</th>
-                <th>Ukázka</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td class="col-form">GET</td>
-                <td class="col-form">/api</td>
-                <td><a href="/api?pad=5&amp;format=json&amp;jmeno=Tom%C3%A1%C5%A1%20Dvo%C5%99%C3%A1k" target="_blank">/api?pad=5&amp;format=json&amp;jmeno=Tomáš Dvořák ↗</a></td>
-              </tr>
-              <tr>
-                <td class="col-form">POST</td>
-                <td class="col-form">/v1/decline</td>
-                <td class="col-form">{"names":[{"name":"Ing. Pavel Beneš"}],"case":5}</td>
-              </tr>
-              <tr>
-                <td class="col-form">GET</td>
-                <td class="col-form">/healthz</td>
-                <td><a href="/healthz" target="_blank">/healthz ↗</a></td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="glass-panel" id="api">
+            <div class="cases-head">
+              <span>ŽIVÉ API VOLÁNÍ (VČETNĚ RODU)</span>
+              <span>GET /api · POST /v1/decline</span>
+            </div>
+            <div class="api-preview">
+              <div class="api-snippet-block">
+                <div class="api-snippet-head">
+                  <span>Legacy GET /api (pohlavi=0|1|2 nebo m|f)</span>
+                  <button id="copyLegacyBtn" class="btn-ghost" type="button" style="height:28px;font-size:11px;">Kopírovat</button>
+                </div>
+                <pre id="legacyPreview" class="api-pre"></pre>
+              </div>
+              <div class="api-snippet-block">
+                <div class="api-snippet-head">
+                  <span>API v1 POST /v1/decline (gender: "m" | "f" | null)</span>
+                  <button id="copyV1Btn" class="btn-ghost" type="button" style="height:28px;font-size:11px;">Kopírovat</button>
+                </div>
+                <pre id="v1Preview" class="api-pre"></pre>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -574,8 +807,10 @@ Beta Trade, s.r.o.</textarea>
 
   <footer class="wrap">
     <span>pádomat v${version} · MIT</span>
-    <span>Všechna data zůstávají lokálně.</span>
+    <span><a href="/healthz" target="_blank">/healthz ↗</a> · Všechna data zůstávají lokálně.</span>
   </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
     const CASE_NAMES = {
@@ -589,9 +824,27 @@ Beta Trade, s.r.o.</textarea>
     };
 
     let currentCase = 5;
+    let currentGender = null; // null | 'm' | 'f'
     let selectedIndex = 0;
-    let lastNames = [];
     let debounceTimer = null;
+    let toastTimer = null;
+
+    const toastEl = document.getElementById('toast');
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
+    }
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Zkopírováno do schránky ✓');
+      } catch {
+        showToast('Kopírování selhalo');
+      }
+    }
 
     // Theme handling
     const root = document.documentElement;
@@ -609,17 +862,8 @@ Beta Trade, s.r.o.</textarea>
       applyTheme(next);
     });
 
-    // Copy buttons
     document.querySelectorAll('[data-copy]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const text = btn.getAttribute('data-copy') || '';
-        try {
-          await navigator.clipboard.writeText(text);
-          const orig = btn.textContent;
-          btn.textContent = 'Zkopírováno';
-          setTimeout(() => { btn.textContent = orig; }, 1400);
-        } catch {}
-      });
+      btn.addEventListener('click', () => copyText(btn.getAttribute('data-copy') || ''));
     });
 
     // Case buttons
@@ -633,6 +877,18 @@ Beta Trade, s.r.o.</textarea>
       });
     });
 
+    // Gender buttons
+    document.querySelectorAll('.gender-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.getAttribute('data-gender');
+        currentGender = val ? val : null;
+        document.querySelectorAll('.gender-btn').forEach((b) => {
+          b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+        });
+        runDecline();
+      });
+    });
+
     const namesInput = document.getElementById('namesInput');
     const optGreeting = document.getElementById('optGreeting');
     const optFirst = document.getElementById('optFirst');
@@ -640,9 +896,17 @@ Beta Trade, s.r.o.</textarea>
     const outputList = document.getElementById('outputList');
     const countLabel = document.getElementById('countLabel');
     const latencyLabel = document.getElementById('latencyLabel');
+    const liveDot = document.getElementById('liveDot');
     const selectedNameLabel = document.getElementById('selectedNameLabel');
     const selectedMetaLabel = document.getElementById('selectedMetaLabel');
     const casesBody = document.getElementById('casesBody');
+    const legacyPreview = document.getElementById('legacyPreview');
+    const v1Preview = document.getElementById('v1Preview');
+    const copyLegacyBtn = document.getElementById('copyLegacyBtn');
+    const copyV1Btn = document.getElementById('copyV1Btn');
+
+    copyLegacyBtn.addEventListener('click', () => copyText(legacyPreview.textContent || ''));
+    copyV1Btn.addEventListener('click', () => copyText(v1Preview.textContent || ''));
 
     function getOptions() {
       return {
@@ -652,7 +916,33 @@ Beta Trade, s.r.o.</textarea>
       };
     }
 
+    function updateApiPreview(name) {
+      const origin = window.location.origin;
+      const params = new URLSearchParams({
+        pad: String(currentCase),
+        format: 'json',
+        jmeno: name || 'Tomáš Dvořák'
+      });
+      if (currentGender === 'f') params.set('pohlavi', '1');
+      if (currentGender === 'm') params.set('pohlavi', '2');
+      if (optFirst.checked) params.set('pouzit-krestni', 'ano');
+      if (!optGreeting.checked) params.set('pouzit-osloveni', 'ne');
+      if (optTitle.value === 'yes') params.set('pouzit-titul', 'ano');
+      if (optTitle.value === 'no') params.set('pouzit-titul', 'ne');
+      if (optTitle.value === 'abbr') params.set('pouzit-titul', 'zkratka');
+
+      legacyPreview.textContent = origin + '/api?' + params.toString();
+
+      const payload = {
+        names: [{ name: name || 'Tomáš Dvořák', gender: currentGender }],
+        case: currentCase,
+        options: getOptions()
+      };
+      v1Preview.textContent = JSON.stringify(payload, null, 2);
+    }
+
     async function loadAllCases(name) {
+      updateApiPreview(name);
       if (!name) {
         casesBody.innerHTML = '';
         return;
@@ -663,7 +953,7 @@ Beta Trade, s.r.o.</textarea>
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
-            names: [{ name }],
+            names: [{ name, gender: currentGender }],
             case: c,
             options: { use_first: true, use_greeting: 'no', use_title: 'no' }
           })
@@ -674,13 +964,15 @@ Beta Trade, s.r.o.</textarea>
 
       const fifth = rows[4] && rows[4].item;
       if (fifth) {
-        selectedMetaLabel.textContent = 'rod: ' + fifth.gender + ' · typ: ' + fifth.type + ' · jistota: ' + Math.round(fifth.confidence * 100) + ' %';
+        selectedMetaLabel.textContent =
+          'rod: ' + fifth.gender + ' · typ: ' + fifth.type + ' · jistota: ' + Math.round(fifth.confidence * 100) + ' %';
       }
 
       casesBody.innerHTML = '';
-      for (const { c, item } of rows) {
+      rows.forEach(({ c, item }, i) => {
         const tr = document.createElement('tr');
-        if (c === 5) tr.className = 'row-vocative';
+        tr.className = 'case-row' + (c === 5 ? ' row-vocative' : '');
+        tr.style.animationDelay = (i * 22) + 'ms';
         const tdNum = document.createElement('td');
         tdNum.className = 'col-num';
         tdNum.textContent = String(c);
@@ -692,26 +984,27 @@ Beta Trade, s.r.o.</textarea>
         tdForm.textContent = item ? item.output : '—';
         tr.append(tdNum, tdCase, tdForm);
         casesBody.appendChild(tr);
-      }
+      });
     }
 
     async function runDecline() {
       const names = namesInput.value.split(/\\r?\\n/).map((s) => s.trim()).filter(Boolean);
-      lastNames = names;
       countLabel.textContent = names.length + (names.length === 1 ? ' jméno' : names.length >= 2 && names.length <= 4 ? ' jména' : ' jmen');
       if (names.length === 0) {
         outputList.innerHTML = '';
         casesBody.innerHTML = '';
+        updateApiPreview('');
         return;
       }
       if (selectedIndex >= names.length) selectedIndex = 0;
 
+      liveDot.classList.add('busy');
       const t0 = performance.now();
       const res = await fetch('/v1/decline', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          names: names.map((name) => ({ name })),
+          names: names.map((name) => ({ name, gender: currentGender })),
           case: currentCase,
           options: getOptions()
         })
@@ -719,11 +1012,13 @@ Beta Trade, s.r.o.</textarea>
       const data = await res.json();
       const ms = Math.max(1, Math.round(performance.now() - t0));
       latencyLabel.textContent = ms + ' ms';
+      setTimeout(() => liveDot.classList.remove('busy'), 120);
 
       outputList.innerHTML = '';
       (data.results || []).forEach((item, idx) => {
         const li = document.createElement('li');
         li.className = 'output-row' + (idx === selectedIndex ? ' selected' : '');
+        li.style.animationDelay = (idx * 28) + 'ms';
         li.addEventListener('click', () => {
           selectedIndex = idx;
           document.querySelectorAll('.output-row').forEach((el, i) => {
@@ -743,11 +1038,14 @@ Beta Trade, s.r.o.</textarea>
 
         const meta = document.createElement('div');
         meta.className = 'output-meta';
+        const gTag = document.createElement('span');
+        gTag.className = 'gender-tag';
+        gTag.textContent = item.gender;
         const sq = document.createElement('span');
         sq.className = 'status-sq ' + (item.source === 'neutral' ? 'st-warn' : 'st-ok');
         const txt = document.createElement('span');
         txt.textContent = (item.source === 'neutral' ? 'neutrální' : item.source) + ' · ' + Math.round(item.confidence * 100) + ' %';
-        meta.append(sq, txt);
+        meta.append(gTag, sq, txt);
 
         li.append(left, meta);
         outputList.appendChild(li);

@@ -340,7 +340,8 @@ function declineMale(raw: string, kind: TokenKind): RuleResult {
   const { stem } = dropMobileE(low);
   const lastChar = stem.charAt(stem.length - 1);
   const isCh = stem.endsWith('ch');
-  const isVelar = isCh || VELARS.has(lastChar);
+  const isNonVelarH = stem.endsWith('th') || stem.endsWith('ph') || stem.endsWith('sh');
+  const isVelar = isCh || (VELARS.has(lastChar) && !isNonVelarH);
   const isSoft = SOFT_CONSONANTS.has(lastChar);
 
   // Soft stem (vzor muž: Tomáš, Beneš, Ondřej, Matěj, Aleš, Lukáš, Kříž, Němec -> Němc-)

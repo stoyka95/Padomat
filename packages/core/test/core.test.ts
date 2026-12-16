@@ -109,6 +109,43 @@ describe('@padomat/core validation & pipeline', () => {
     expect(res.gender).toBe('fm');
   });
 
+  it('recognizes international male names ending in -a (Ukrainian, Hungarian, English, Italian)', async () => {
+    const samples: Array<[string, string]> = [
+      ['Mykola Kovalenko', 'pane Kovalenko'],
+      ['Mykola Svoboda', 'pane Svobodo'],
+      ['Nikita Novák', 'pane Nováku'],
+      ['Attila Horváth', 'pane Horváthe'],
+      ['Joshua Miller', 'pane Millere'],
+      ['Luca Rossi', 'pane Rossi'],
+    ];
+    for (const [name, expected] of samples) {
+      const res = await decline(name, { case: 5, options: { minConfidence: 0.65 } });
+      expect(res.gender).toBe('m');
+      expect(res.output).toBe(expected);
+    }
+
+    const withFirst = await decline('Mykola Svoboda', { case: 5, options: { useFirst: true } });
+    expect(withFirst.gender).toBe('m');
+    expect(withFirst.output).toBe('pane Mykolo Svobodo');
+  });
+
+  it('recognizes Ukrainian & international female names and diacritic-less Czech names', async () => {
+    expect((await decline('Olena Kovalenko', { case: 5 })).gender).toBe('f');
+    expect((await decline('Tetyana Melnyk', { case: 5 })).gender).toBe('f');
+    expect((await decline('Tomas Dvorak', { case: 5 })).gender).toBe('m');
+    expect((await decline('Katerina Novakova', { case: 5 })).gender).toBe('f');
+  });
+
+  it('does not misgender unknown foreign -a names as female without gender hint', async () => {
+    const unknown = await decline('Xalora Kovalenko', { case: 5 });
+    expect(unknown.source).toBe('neutral');
+    expect(unknown.output).toBe('Dobrý den');
+
+    const withHint = await decline('Xalora Kovalenko', { case: 5, gender: 'm' });
+    expect(withHint.gender).toBe('m');
+    expect(withHint.output).toBe('pane Kovalenko');
+  });
+
   it('uses LLM fallback for low-confidence foreign surname and saves as review', async () => {
     const store = new MemoryNameStore();
     const mockLlm: LlmProvider = {

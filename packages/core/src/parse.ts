@@ -1,6 +1,7 @@
 import type { Gender, TitleEntry } from './types.js';
 import { buildTitleMap, DEFAULT_TITLES, normalizeTitleAbbr } from './titles.js';
 import { normalizeInput, normalizeToken } from './normalize.js';
+import { lookupFirstNameGender } from './first-names.js';
 
 export interface ParsedName {
   raw: string;
@@ -14,55 +15,20 @@ export interface ParsedName {
   genderConfidence: number;
 }
 
-/** Built-in compact set of unambiguous common Czech & international first names for parsing & gender detection. */
-const BUILTIN_FIRST_NAMES: ReadonlyMap<string, Gender> = new Map<string, Gender>([
-  // Common Czech male first names
-  ['adam', 'm'], ['aleš', 'm'], ['alexandr', 'm'], ['antonín', 'm'], ['bedřich', 'm'],
-  ['bohumil', 'm'], ['bohuslav', 'm'], ['břetislav', 'm'], ['daniel', 'm'], ['david', 'm'],
-  ['dominik', 'm'], ['dušan', 'm'], ['eduard', 'm'], ['emil', 'm'], ['filip', 'm'],
-  ['františek', 'm'], ['honza', 'm'], ['hynek', 'm'], ['igor', 'm'], ['ivan', 'm'],
-  ['ivo', 'm'], ['jakub', 'm'], ['jan', 'm'], ['jáchym', 'm'], ['jaromír', 'm'],
-  ['jaroslav', 'm'], ['jindřich', 'm'], ['jirka', 'm'], ['jiří', 'm'], ['josef', 'm'],
-  ['kamil', 'm'], ['karel', 'm'], ['kryštof', 'm'], ['ladislav', 'm'], ['leoš', 'm'],
-  ['libor', 'm'], ['lubomír', 'm'], ['luboš', 'm'], ['luděk', 'm'], ['ludvík', 'm'],
-  ['lukáš', 'm'], ['marek', 'm'], ['martin', 'm'], ['matěj', 'm'], ['matouš', 'm'],
-  ['michal', 'm'], ['milan', 'm'], ['miloš', 'm'], ['miroslav', 'm'], ['oldřich', 'm'],
-  ['oleg', 'm'], ['ondřej', 'm'], ['otakar', 'm'], ['oto', 'm'], ['patrik', 'm'],
-  ['pavel', 'm'], ['petr', 'm'], ['přemysl', 'm'], ['radek', 'm'], ['radim', 'm'],
-  ['radovan', 'm'], ['rené', 'fm'], ['richard', 'm'], ['robert', 'm'], ['roman', 'm'],
-  ['rostislav', 'm'], ['rudolf', 'm'], ['samuel', 'm'], ['stanislav', 'm'], ['štěpán', 'm'],
-  ['šimon', 'm'], ['tadeáš', 'm'], ['tomáš', 'm'], ['václav', 'm'], ['viktor', 'm'],
-  ['vilém', 'm'], ['vít', 'm'], ['vítek', 'm'], ['vladimír', 'm'], ['vladislav', 'm'],
-  ['vlastimil', 'm'], ['vojtěch', 'm'], ['vratislav', 'm'], ['zbyněk', 'm'], ['zdeněk', 'm'],
-  // Common Czech female first names
-  ['adéla', 'f'], ['alena', 'f'], ['alice', 'f'], ['amálie', 'f'], ['andrea', 'f'],
-  ['aneta', 'f'], ['anežka', 'f'], ['anna', 'f'], ['barbora', 'f'], ['beáta', 'f'],
-  ['blanka', 'f'], ['božena', 'f'], ['dagmar', 'f'], ['dana', 'f'], ['daniela', 'f'],
-  ['denisa', 'f'], ['diana', 'f'], ['dominika', 'f'], ['eliška', 'f'], ['ema', 'f'],
-  ['emílie', 'f'], ['ester', 'f'], ['eva', 'f'], ['gabriela', 'f'], ['hana', 'f'],
-  ['helena', 'f'], ['ilona', 'f'], ['irena', 'f'], ['iva', 'f'], ['ivana', 'f'],
-  ['iveta', 'f'], ['jana', 'f'], ['jarmila', 'f'], ['jaroslava', 'f'], ['jiřina', 'f'],
-  ['jitka', 'f'], ['johana', 'f'], ['julie', 'f'], ['kamila', 'f'], ['karolína', 'f'],
-  ['kateřina', 'f'], ['klára', 'f'], ['kristýna', 'f'], ['květa', 'f'], ['lada', 'f'],
-  ['laura', 'f'], ['lenka', 'f'], ['leona', 'f'], ['libuše', 'f'], ['linda', 'f'],
-  ['lucie', 'f'], ['ludmila', 'f'], ['magdaléna', 'f'], ['marcela', 'f'], ['marie', 'f'],
-  ['markéta', 'f'], ['marta', 'f'], ['martina', 'f'], ['michaela', 'f'], ['milada', 'f'],
-  ['milena', 'f'], ['miloslava', 'f'], ['miluše', 'f'], ['miroslava', 'f'], ['monika', 'f'],
-  ['naděžda', 'f'], ['natálie', 'f'], ['nela', 'f'], ['nikola', 'fm'], ['olga', 'f'],
-  ['pavlína', 'f'], ['petra', 'f'], ['radka', 'f'], ['renata', 'f'], ['romana', 'f'],
-  ['růžena', 'f'], ['sabina', 'f'], ['sára', 'f'], ['simona', 'f'], ['soňa', 'f'],
-  ['stanislava', 'f'], ['stela', 'f'], ['šárka', 'f'], ['štěpánka', 'f'], ['tereza', 'f'],
-  ['václava', 'f'], ['vendula', 'f'], ['věra', 'f'], ['veronika', 'f'], ['viktorie', 'f'],
-  ['vladimíra', 'f'], ['vlasta', 'f'], ['zdeňka', 'f'], ['zuzana', 'f'], ['žaneta', 'f'],
-  // Ambiguous / unisex names
-  ['alex', 'fm'], ['saša', 'fm'], ['michel', 'fm'], ['nicolle', 'f'], ['kim', 'fm'],
-  ['robin', 'fm'], ['andrea', 'f'], ['dominik', 'm'],
-]);
-
-/** Heuristic check for Czech feminine surname endings (-ová, -á, -ská, -cká). */
+/** Heuristic check for Czech/Slavic feminine surname endings (-ová, -ská, -cká, -ná, -lá, -tá, -dá). */
 export function isFeminineSurname(token: string): boolean {
   const norm = normalizeToken(token);
-  return norm.length >= 4 && (norm.endsWith('ová') || norm.endsWith('ská') || norm.endsWith('cká') || norm.endsWith('ná') || norm.endsWith('lá') || norm.endsWith('tá') || norm.endsWith('dá'));
+  return (
+    norm.length >= 4 &&
+    (norm.endsWith('ová') ||
+      norm.endsWith('ova') ||
+      norm.endsWith('ská') ||
+      norm.endsWith('cká') ||
+      norm.endsWith('ná') ||
+      norm.endsWith('lá') ||
+      norm.endsWith('tá') ||
+      norm.endsWith('dá'))
+  );
 }
 
 /** Heuristic check for Czech masculine adjectival surname endings (-ý). */
@@ -82,7 +48,6 @@ export function parseName(
   const titlesBefore: TitleEntry[] = [];
   const titlesAfter: TitleEntry[] = [];
 
-  // Split by whitespace while keeping commas attached to detect post-name titles
   const rawTokens = normalized.split(' ').filter(Boolean);
   const nameTokens: string[] = [];
 
@@ -130,10 +95,8 @@ export function parseName(
     if (cleaned) nameTokens.push(cleaned);
   }
 
-  const lookupFirst = (tok: string): Gender | undefined => {
-    const norm = normalizeToken(tok);
-    return knownFirstNames?.get(norm) ?? BUILTIN_FIRST_NAMES.get(norm);
-  };
+  const lookupFirst = (tok: string): Gender | undefined =>
+    lookupFirstNameGender(tok, knownFirstNames);
 
   let firstName: string | undefined;
   let lastName: string | undefined;
@@ -164,7 +127,7 @@ export function parseName(
     middleNames.push(...nameTokens.slice(1, -1));
   }
 
-  // Determine gender (priority: explicit param > first name > surname > fallback)
+  // Determine gender (priority: explicit param > known first name > surname > conservative fallback)
   let gender: Gender = 'fm';
   let genderConfidence = 0.4;
 
@@ -179,11 +142,12 @@ export function parseName(
     if (firstG === 'm' || firstG === 'f') {
       gender = firstG;
       genderConfidence = 0.96;
-      // Cross-check with surname for extra confidence or conflict
       if (firstG === 'm' && femSurname) {
         gender = 'fm';
         genderConfidence = 0.5;
       } else if (firstG === 'f' && femSurname) {
+        genderConfidence = 0.99;
+      } else if (firstG === 'm' && mascAdjSurname) {
         genderConfidence = 0.99;
       }
     } else if (femSurname) {
@@ -196,21 +160,25 @@ export function parseName(
       gender = 'fm';
       genderConfidence = 0.45;
     } else if (firstName) {
+      // Unknown first name: accuracy over coverage!
+      // Many foreign male names end in -a (Mykola, Nikita, Joshua, Attila, Mustafa, Luka),
+      // so an unknown -a first name without a feminine surname must stay low-confidence (< 0.8)
+      // rather than risking misgendering as female.
       const fn = normalizeToken(firstName);
-      if (fn.endsWith('a') && !['honza', 'jirka', 'míra', 'péťa', 'tomas', 'luca', 'nikola', 'saša'].includes(fn)) {
-        gender = 'f';
-        genderConfidence = 0.82;
-      } else if (fn.endsWith('ie') || fn.endsWith('e')) {
+      if (fn.endsWith('a')) {
         gender = 'fm';
         genderConfidence = 0.55;
+      } else if (fn.endsWith('ie') || fn.endsWith('e') || fn.endsWith('y') || fn.endsWith('i')) {
+        gender = 'fm';
+        genderConfidence = 0.5;
       } else {
+        // Unknown consonant-ending first name: slightly more likely male, but still below 0.8 threshold
         gender = 'm';
-        genderConfidence = 0.78;
+        genderConfidence = 0.72;
       }
     } else if (lastName) {
       const ln = normalizeToken(lastName);
       if (ln.endsWith('a') && !ln.endsWith('ová')) {
-        // Could be male surname like Svoboda or female first/last name
         gender = 'fm';
         genderConfidence = 0.5;
       } else {

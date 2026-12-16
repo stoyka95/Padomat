@@ -1,6 +1,7 @@
 export * from './types.js';
 export * from './normalize.js';
 export * from './titles.js';
+export * from './first-names.js';
 export * from './parse.js';
 export * from './rules.js';
 export * from './validate.js';
