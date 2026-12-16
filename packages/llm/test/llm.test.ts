@@ -59,6 +59,38 @@ describe('@padomat/llm adapters', () => {
     expect(res.json).toEqual({ confidence: 0.88 });
   });
 
+  it('calls OpenRouter adapter with default endpoint and X-Title header', async () => {
+    let seenUrl = '';
+    let seenTitle = '';
+    const mockFetch: typeof fetch = async (input, init) => {
+      seenUrl = String(input);
+      const headers = init?.headers as Record<string, string> | undefined;
+      seenTitle = headers?.['X-Title'] ?? '';
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: '{"confidence":0.92}' } }],
+          usage: { prompt_tokens: 15, completion_tokens: 9 },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    };
+
+    const { provider } = createLlmFromEnv(
+      {
+        PADOMAT_LLM_PROVIDER: 'openrouter',
+        PADOMAT_LLM_MODEL: 'google/gemini-2.0-flash-001',
+        PADOMAT_LLM_API_KEY: 'sk-or-test',
+      },
+      mockFetch,
+    );
+    expect(provider?.name).toBe('openrouter');
+    const res = await provider!.generate(SAMPLE_REQ);
+    expect(seenUrl).toBe('https://openrouter.ai/api/v1/chat/completions');
+    expect(seenTitle).toBe('Padomat');
+    expect(res.json).toEqual({ confidence: 0.92 });
+    expect(res.usage).toEqual({ inputTokens: 15, outputTokens: 9 });
+  });
+
   it('falls back to secondary provider on primary failure', async () => {
     let calls = 0;
     const mockFetch: typeof fetch = async () => {

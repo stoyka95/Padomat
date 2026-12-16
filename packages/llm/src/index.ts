@@ -1,11 +1,12 @@
 import type { LlmProvider, LlmRequest, LlmResult } from '@padomat/core';
 
-export type ProviderKind = 'none' | 'gemini' | 'anthropic' | 'openai' | 'openai-compatible';
+export type ProviderKind = 'none' | 'gemini' | 'anthropic' | 'openai' | 'openrouter' | 'openai-compatible';
 
 export interface ProviderOptions {
   apiKey?: string;
   model: string;
   baseUrl?: string;
+  extraHeaders?: Record<string, string>;
   fetchImpl?: typeof fetch;
 }
 
@@ -173,14 +174,16 @@ export class OpenAiProvider implements LlmProvider {
   readonly model: string;
   private readonly apiKey?: string;
   private readonly baseUrl: string;
+  private readonly extraHeaders?: Record<string, string>;
   private readonly fetchImpl: typeof fetch;
   private readonly breaker = new CircuitBreaker();
 
-  constructor(opts: ProviderOptions & { providerName?: 'openai' | 'openai-compatible' }) {
+  constructor(opts: ProviderOptions & { providerName?: 'openai' | 'openrouter' | 'openai-compatible' }) {
     this.name = opts.providerName ?? 'openai';
     this.model = opts.model;
     this.apiKey = opts.apiKey;
     this.baseUrl = (opts.baseUrl ?? 'https://api.openai.com/v1').replace(/\/$/, '');
+    this.extraHeaders = opts.extraHeaders;
     this.fetchImpl = opts.fetchImpl ?? fetch;
   }
 
@@ -188,7 +191,10 @@ export class OpenAiProvider implements LlmProvider {
     if (!this.breaker.canAttempt()) {
       throw new Error(`${this.name} circuit breaker open`);
     }
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    const headers: Record<string, string> = {
+      'content-type': 'application/json',
+      ...this.extraHeaders,
+    };
     if (this.apiKey) {
       headers['authorization'] = `Bearer ${this.apiKey}`;
     }
@@ -231,6 +237,21 @@ export class OpenAiProvider implements LlmProvider {
   }
 }
 
+export class OpenRouterProvider extends OpenAiProvider {
+  constructor(opts: ProviderOptions) {
+    if (!opts.apiKey) throw new Error('OpenRouter provider requires PADOMAT_LLM_API_KEY');
+    super({
+      ...opts,
+      providerName: 'openrouter',
+      baseUrl: opts.baseUrl ?? 'https://openrouter.ai/api/v1',
+      extraHeaders: {
+        'X-Title': 'Padomat',
+        ...opts.extraHeaders,
+      },
+    });
+  }
+}
+
 export class FallbackLlmProvider implements LlmProvider {
   readonly name: string;
   readonly model?: string;
@@ -265,9 +286,18 @@ export function createLlmProvider(
       return new AnthropicProvider(opts);
     case 'openai':
       return new OpenAiProvider({ ...opts, providerName: 'openai' });
+    case 'openrouter':
+      return new OpenRouterProvider(opts);
     case 'openai-compatible':
       return new OpenAiProvider({ ...opts, providerName: 'openai-compatible' });
   }
+}
+
+function openRouterHeaders(env: Record<string, string | undefined>): Record<string, string> | undefined {
+  const headers: Record<string, string> = {};
+  if (env.PADOMAT_OPENROUTER_SITE_URL) headers['HTTP-Referer'] = env.PADOMAT_OPENROUTER_SITE_URL;
+  if (env.PADOMAT_OPENROUTER_APP_NAME) headers['X-Title'] = env.PADOMAT_OPENROUTER_APP_NAME;
+  return Object.keys(headers).length > 0 ? headers : undefined;
 }
 
 export function createLlmFromEnv(
@@ -279,10 +309,12 @@ export function createLlmFromEnv(
   if (kind === 'none' || !kind) {
     return { provider: null, timeoutMs };
   }
+  const extraHeaders = kind === 'openrouter' ? openRouterHeaders(env) : undefined;
   const primary = createLlmProvider(kind, {
     apiKey: env.PADOMAT_LLM_API_KEY,
     model: env.PADOMAT_LLM_MODEL ?? '',
     baseUrl: env.PADOMAT_LLM_BASE_URL,
+    extraHeaders,
     fetchImpl,
   });
   if (!primary) return { provider: null, timeoutMs };
@@ -293,6 +325,7 @@ export function createLlmFromEnv(
       apiKey: env.PADOMAT_LLM_FALLBACK_API_KEY ?? env.PADOMAT_LLM_API_KEY,
       model: env.PADOMAT_LLM_FALLBACK_MODEL,
       baseUrl: env.PADOMAT_LLM_FALLBACK_BASE_URL ?? env.PADOMAT_LLM_BASE_URL,
+      extraHeaders: fbKind === 'openrouter' ? openRouterHeaders(env) : undefined,
       fetchImpl,
     });
     if (fallback) {

@@ -146,9 +146,15 @@ tests/compat/       testy kompatibility legacy i v1 rozhraní
 
 ## Volitelný LLM fallback
 
-Ve výchozím nastavení je LLM vypnutý (`PADOMAT_LLM_PROVIDER=none`). Podporovaní poskytovatelé: `gemini`, `anthropic`, `openai` a `openai-compatible` (např. lokální **Ollama**, LM Studio nebo vLLM).
+Ve výchozím nastavení je LLM vypnutý (`PADOMAT_LLM_PROVIDER=none`). Podporovaní poskytovatelé: `gemini`, `anthropic`, `openai`, `openrouter` a `openai-compatible` (např. lokální **Ollama**, LM Studio nebo vLLM).
 
 ```bash
+# OpenRouter (jeden klíč pro stovky modelů)
+export PADOMAT_LLM_PROVIDER=openrouter
+export PADOMAT_LLM_MODEL=google/gemini-2.0-flash-001
+export PADOMAT_LLM_API_KEY=sk-or-v1-...
+
+# Nebo lokální Ollama (100 % offline)
 export PADOMAT_LLM_PROVIDER=openai-compatible
 export PADOMAT_LLM_BASE_URL=http://127.0.0.1:11434/v1
 export PADOMAT_LLM_MODEL=qwen2.5:7b

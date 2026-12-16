@@ -189,8 +189,8 @@ ALTER TABLE name_tokens ENABLE ROW LEVEL SECURITY;
 ```bash
 supabase secrets set AUTH_MODE=static-key
 supabase secrets set PADOMAT_API_KEY="vas-silny-klic"
-# Volitelně LLM fallback:
-# supabase secrets set PADOMAT_LLM_PROVIDER=gemini PADOMAT_LLM_MODEL=gemini-2.0-flash PADOMAT_LLM_API_KEY="..."
+# Volitelně LLM fallback (Gemini, Anthropic, OpenAI, OpenRouter, openai-compatible):
+# supabase secrets set PADOMAT_LLM_PROVIDER=openrouter PADOMAT_LLM_MODEL=google/gemini-2.0-flash-001 PADOMAT_LLM_API_KEY="sk-or-v1-..."
 ```
 
 ### Krok 3: Edge Function (`supabase/functions/padomat/index.ts`)

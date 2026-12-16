@@ -371,13 +371,13 @@ type LlmResult = {
 };
 ```
 
-**Poskytovatelé v1:** Gemini, Anthropic (Claude), OpenAI a `openai-compatible` (vlastní `baseURL`: Ollama, LM Studio, vLLM, kterákoli služba s tímto rozhraním).
+**Poskytovatelé v1:** Gemini, Anthropic (Claude), OpenAI, OpenRouter a `openai-compatible` (vlastní `baseURL`: Ollama, LM Studio, vLLM, kterákoli služba s tímto rozhraním).
 
 **Konfigurace** (proměnné prostředí, v hostované vrstvě Supabase secrets)
 
 | Proměnná | Význam |
 |---|---|
-| `PADOMAT_LLM_PROVIDER` | `none` (výchozí lokálně), `gemini`, `anthropic`, `openai`, `openai-compatible` |
+| `PADOMAT_LLM_PROVIDER` | `none` (výchozí lokálně), `gemini`, `anthropic`, `openai`, `openrouter`, `openai-compatible` |
 | `PADOMAT_LLM_MODEL` | Model |
 | `PADOMAT_LLM_API_KEY` | Klíč (u lokálních modelů nepovinný) |
 | `PADOMAT_LLM_BASE_URL` | Pro `openai-compatible` |
