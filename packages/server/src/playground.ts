@@ -1,7 +1,7 @@
 /**
  * Local Playground HTML UI served on GET / by @padomat/server.
  * Technical-minimalist base with refined glassmorphism, subtle warm mini-gradients,
- * interactive gender override, live API preview, and smooth micro-animations.
+ * preset chips, tabbed live API snippets, per-row copy, and smooth micro-animations.
  */
 export function renderPlaygroundHtml(version: string): string {
   return `<!doctype html>
@@ -9,32 +9,35 @@ export function renderPlaygroundHtml(version: string): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>pádomat — lokální hřiště</title>
+  <title>pádomat — skloňování českých i cizích jmen (lokální hřiště &amp; API)</title>
+  <meta name="description" content="Otevřený lokální nástroj a REST API pro skloňování českých i cizích osobních jmen do všech 7 pádů, 5. pád pro oslovení, tituly, rod a rozpoznání firem." />
+  <meta name="keywords" content="skloňování jmen, 5. pád, vokativ, oslovení, české jméno API, Czech declension, vocative API, Pádomat" />
+  <meta property="og:title" content="pádomat — skloňování českých i cizích jmen" />
+  <meta property="og:description" content="Lokální knihovna, CLI a HTTP API pro 7 českých pádů, oslovení, tituly a firmy. Open-source pod licencí MIT." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%230B0B0C'/%3E%3Crect x='9' y='9' width='14' height='14' rx='2' fill='%23FF5A1F'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #F5F5F2;
-      --surface: rgba(255, 255, 255, 0.78);
-      --surface-solid: #FFFFFF;
-      --header-bg: rgba(245, 245, 242, 0.78);
+      --surface: rgba(255, 255, 255, 0.8);
+      --header-bg: rgba(245, 245, 242, 0.8);
       --ink: #0F0F10;
-      --muted: #6B6B70;
+      --muted: #64646A;
       --line: rgba(15, 15, 16, 0.12);
       --line-strong: rgba(15, 15, 16, 0.85);
       --accent: #FF5A1F;
       --accent-2: #FF8A4C;
       --accent-ink: #C2410C;
-      --on-accent: #0F0F10;
       --ok: #1F9D55;
       --warn: #D99100;
-      --danger: #D93636;
       --glow: rgba(255, 90, 31, 0.08);
-      --term-bg: rgba(11, 11, 12, 0.92);
-      --term-surface: rgba(22, 22, 26, 0.78);
+      --term-bg: rgba(11, 11, 12, 0.94);
+      --term-surface: rgba(22, 22, 26, 0.82);
       --term-ink: #EDEDEE;
-      --term-muted: #8A8A92;
+      --term-muted: #8E8E98;
       --term-line: rgba(255, 255, 255, 0.1);
       --term-accent: #FF6A33;
       --term-accent-2: #FF945E;
@@ -45,24 +48,22 @@ export function renderPlaygroundHtml(version: string): string {
 
     .dark {
       --bg: #0B0B0C;
-      --surface: rgba(20, 20, 24, 0.72);
-      --surface-solid: #111113;
-      --header-bg: rgba(11, 11, 12, 0.76);
+      --surface: rgba(20, 20, 24, 0.74);
+      --header-bg: rgba(11, 11, 12, 0.78);
       --ink: #EDEDEE;
-      --muted: #8A8A92;
+      --muted: #8E8E98;
       --line: rgba(255, 255, 255, 0.11);
       --line-strong: rgba(237, 237, 238, 0.82);
       --accent: #FF6A33;
       --accent-2: #FF945E;
       --accent-ink: #FF8A5C;
-      --on-accent: #0B0B0C;
       --ok: #3DBE7A;
       --warn: #F2B230;
-      --danger: #FF5A5A;
       --glow: rgba(255, 106, 51, 0.12);
     }
 
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     html, body {
       margin: 0;
       padding: 0;
@@ -138,7 +139,7 @@ export function renderPlaygroundHtml(version: string): string {
     nav {
       display: flex;
       align-items: center;
-      gap: 20px;
+      gap: 18px;
       font-size: 14px;
     }
     nav a {
@@ -176,8 +177,8 @@ export function renderPlaygroundHtml(version: string): string {
     /* Sections */
     .section {
       border-bottom: 1px solid var(--line);
-      padding: 36px 0;
-      animation: fadeUp 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      padding: 34px 0;
+      animation: fadeUp 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .section-tag {
       font-family: var(--font-mono);
@@ -196,13 +197,21 @@ export function renderPlaygroundHtml(version: string): string {
       height: 1px;
       background: linear-gradient(90deg, var(--accent), transparent);
     }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 28px;
+      align-items: end;
+    }
+    @media (max-width: 860px) {
+      .hero-grid { grid-template-columns: 1fr; }
+    }
     .hero-title {
-      font-size: clamp(32px, 5vw, 54px);
+      font-size: clamp(32px, 4.6vw, 52px);
       line-height: 1.05;
       font-weight: 500;
       letter-spacing: -0.025em;
-      margin: 0 0 14px 0;
-      max-width: 20ch;
+      margin: 0 0 12px 0;
     }
     .hero-accent {
       background: linear-gradient(90deg, var(--accent-ink), var(--accent-2));
@@ -212,8 +221,9 @@ export function renderPlaygroundHtml(version: string): string {
     }
     .hero-sub {
       color: var(--muted);
-      margin: 0 0 22px 0;
-      max-width: 64ch;
+      margin: 0;
+      max-width: 58ch;
+      font-size: 15px;
     }
     .cmd-box {
       display: flex;
@@ -226,14 +236,11 @@ export function renderPlaygroundHtml(version: string): string {
       border: 1px solid var(--line);
       border-radius: 4px;
       padding: 6px 6px 6px 14px;
-      max-width: 640px;
       font-family: var(--font-mono);
-      font-size: 14px;
-      transition: border-color 160ms ease-out, transform 160ms ease-out;
+      font-size: 13px;
+      transition: border-color 160ms ease-out;
     }
-    .cmd-box:hover {
-      border-color: var(--accent);
-    }
+    .cmd-box:hover { border-color: var(--accent); }
     .cmd-box code {
       overflow-x: auto;
       white-space: nowrap;
@@ -245,12 +252,49 @@ export function renderPlaygroundHtml(version: string): string {
       font-weight: 600;
     }
     .meta-row {
-      margin-top: 14px;
+      margin-top: 10px;
       font-family: var(--font-mono);
       font-size: 12px;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
     }
+
+    /* Preset strip */
+    .preset-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .preset-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-right: 4px;
+    }
+    .preset-btn {
+      background: var(--surface);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      height: 30px;
+      padding: 0 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: border-color 140ms ease-out, background 140ms ease-out, color 140ms ease-out, transform 120ms ease-out;
+    }
+    .preset-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent-ink);
+      transform: translateY(-1px);
+    }
+    .preset-btn:active { transform: scale(0.96); }
 
     /* Glassy Dark Terminal Playground */
     .terminal {
@@ -269,18 +313,27 @@ export function renderPlaygroundHtml(version: string): string {
       position: absolute;
       inset: 0 0 auto 0;
       height: 1px;
-      background: linear-gradient(90deg, transparent, rgba(255, 106, 51, 0.55), transparent);
+      background: linear-gradient(90deg, transparent, rgba(255, 106, 51, 0.58), transparent);
       pointer-events: none;
     }
     .term-bar {
+      display: flex;
+      flex-direction: column;
+      background: var(--term-surface);
+      border-bottom: 1px solid var(--term-line);
+    }
+    .term-bar-row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       padding: 10px 14px;
-      background: var(--term-surface);
-      border-bottom: 1px solid var(--term-line);
+    }
+    .term-bar-row + .term-bar-row {
+      border-top: 1px solid var(--term-line);
+      padding: 8px 14px;
+      background: rgba(11, 11, 12, 0.35);
     }
     .case-group {
       display: inline-flex;
@@ -295,8 +348,8 @@ export function renderPlaygroundHtml(version: string): string {
       margin-right: 6px;
     }
     .case-btn {
-      width: 36px;
-      height: 36px;
+      width: 34px;
+      height: 34px;
       border: 1px solid var(--term-line);
       border-radius: 3px;
       background: rgba(255, 255, 255, 0.02);
@@ -311,9 +364,7 @@ export function renderPlaygroundHtml(version: string): string {
       border-color: rgba(255, 255, 255, 0.45);
       transform: translateY(-1px);
     }
-    .case-btn:active {
-      transform: scale(0.92);
-    }
+    .case-btn:active { transform: scale(0.92); }
     .case-btn[aria-pressed="true"] {
       background: linear-gradient(135deg, var(--term-accent), var(--term-accent-2));
       border-color: var(--term-accent);
@@ -342,9 +393,9 @@ export function renderPlaygroundHtml(version: string): string {
       transition: background 140ms ease-out, color 140ms ease-out;
     }
     .gender-btn:last-child { border-right: none; }
-    .gender-btn:hover { color: var(--term-ink); background: rgba(255,255,255,0.05); }
+    .gender-btn:hover { color: var(--term-ink); background: rgba(255, 255, 255, 0.05); }
     .gender-btn[aria-pressed="true"] {
-      background: rgba(255, 106, 51, 0.18);
+      background: rgba(255, 106, 51, 0.2);
       color: var(--term-accent-ink);
       font-weight: 600;
     }
@@ -353,7 +404,7 @@ export function renderPlaygroundHtml(version: string): string {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
+      gap: 14px;
       font-size: 12px;
       color: var(--term-muted);
     }
@@ -368,21 +419,38 @@ export function renderPlaygroundHtml(version: string): string {
       accent-color: var(--term-accent);
     }
     .term-controls select {
-      background: rgba(11, 11, 12, 0.9);
+      background: rgba(11, 11, 12, 0.92);
       color: var(--term-ink);
       border: 1px solid var(--term-line);
       border-radius: 3px;
-      height: 32px;
+      height: 30px;
       padding: 0 8px;
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 11px;
       cursor: pointer;
+    }
+
+    .term-btn {
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--term-ink);
+      border: 1px solid var(--term-line);
+      border-radius: 3px;
+      height: 30px;
+      padding: 0 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      transition: border-color 140ms ease-out, background 140ms ease-out, color 140ms ease-out;
+    }
+    .term-btn:hover {
+      border-color: var(--term-accent);
+      color: var(--term-accent-ink);
     }
 
     .term-grid {
       display: grid;
-      grid-template-columns: 1fr 1.25fr;
-      min-height: 268px;
+      grid-template-columns: 1fr 1.3fr;
+      min-height: 272px;
     }
     @media (max-width: 820px) {
       .term-grid { grid-template-columns: 1fr; }
@@ -409,7 +477,7 @@ export function renderPlaygroundHtml(version: string): string {
     .term-textarea {
       flex: 1;
       width: 100%;
-      min-height: 220px;
+      min-height: 224px;
       background: transparent;
       color: var(--term-ink);
       border: none;
@@ -424,7 +492,7 @@ export function renderPlaygroundHtml(version: string): string {
       flex-direction: column;
     }
     .output-list {
-      padding: 6px 0;
+      padding: 4px 0;
       margin: 0;
       list-style: none;
       font-size: 14px;
@@ -438,7 +506,7 @@ export function renderPlaygroundHtml(version: string): string {
       border-bottom: 1px solid var(--term-line);
       cursor: pointer;
       transition: background 140ms ease-out, padding-left 140ms ease-out;
-      animation: rowIn 210ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation: rowIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     .output-row:last-child { border-bottom: none; }
     .output-row:hover {
@@ -446,7 +514,7 @@ export function renderPlaygroundHtml(version: string): string {
       padding-left: 18px;
     }
     .output-row.selected {
-      background: linear-gradient(90deg, rgba(255, 106, 51, 0.12), rgba(255, 255, 255, 0.02));
+      background: linear-gradient(90deg, rgba(255, 106, 51, 0.13), rgba(255, 255, 255, 0.02));
       box-shadow: inset 2px 0 0 var(--term-accent);
     }
     .output-text {
@@ -466,6 +534,27 @@ export function renderPlaygroundHtml(version: string): string {
       color: var(--term-muted);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
+    }
+    .row-copy-btn {
+      background: transparent;
+      color: var(--term-muted);
+      border: 1px solid transparent;
+      border-radius: 2px;
+      padding: 2px 6px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      cursor: pointer;
+      opacity: 0.65;
+      transition: opacity 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
+    }
+    .output-row:hover .row-copy-btn, .row-copy-btn:focus-visible {
+      opacity: 1;
+      border-color: var(--term-line);
+      color: var(--term-ink);
+    }
+    .row-copy-btn:hover {
+      border-color: var(--term-accent);
+      color: var(--term-accent-ink);
     }
     .gender-tag {
       border: 1px solid var(--term-line);
@@ -499,10 +588,10 @@ export function renderPlaygroundHtml(version: string): string {
       transform: scale(1.4);
     }
 
-    /* Glassy 7-case & API panels */
+    /* Glassy 7-case & Tabbed API panels */
     .panels-grid {
       display: grid;
-      grid-template-columns: 1.2fr 1fr;
+      grid-template-columns: 1.05fr 1.15fr;
       gap: 20px;
       margin-top: 20px;
     }
@@ -518,9 +607,7 @@ export function renderPlaygroundHtml(version: string): string {
       overflow: hidden;
       transition: border-color 160ms ease-out;
     }
-    .glass-panel:hover {
-      border-color: rgba(255, 90, 31, 0.35);
-    }
+    .glass-panel:hover { border-color: rgba(255, 90, 31, 0.35); }
     .cases-head {
       padding: 10px 14px;
       border-bottom: 1px solid var(--line);
@@ -552,21 +639,10 @@ export function renderPlaygroundHtml(version: string): string {
       color: var(--muted);
       font-weight: 500;
     }
-    .case-row {
-      animation: fadeRow 180ms ease-out both;
-    }
-    .col-num {
-      font-family: var(--font-mono);
-      color: var(--muted);
-      width: 44px;
-    }
-    .col-case {
-      color: var(--muted);
-      width: 140px;
-    }
-    .col-form {
-      font-family: var(--font-mono);
-    }
+    .case-row { animation: fadeRow 180ms ease-out both; }
+    .col-num { font-family: var(--font-mono); color: var(--muted); width: 42px; }
+    .col-case { color: var(--muted); width: 136px; }
+    .col-form { font-family: var(--font-mono); }
     tr.row-vocative {
       background: linear-gradient(90deg, var(--glow), transparent);
       box-shadow: inset 3px 0 0 var(--accent);
@@ -576,30 +652,42 @@ export function renderPlaygroundHtml(version: string): string {
       color: var(--accent-ink);
     }
 
-    /* Live API snippet box */
+    /* API preview tabs */
+    .api-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .api-tab {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 3px;
+      height: 28px;
+      padding: 0 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 130ms ease-out, color 130ms ease-out, border-color 130ms ease-out;
+    }
+    .api-tab:hover { color: var(--ink); }
+    .api-tab[aria-selected="true"] {
+      background: var(--ink);
+      color: var(--bg);
+      font-weight: 500;
+    }
+    .api-tab-spacer { flex: 1; }
     .api-preview {
       padding: 14px;
       font-family: var(--font-mono);
       font-size: 12px;
       line-height: 1.65;
     }
-    .api-snippet-block {
-      margin-bottom: 14px;
-    }
-    .api-snippet-block:last-child { margin-bottom: 0; }
-    .api-snippet-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 6px;
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: var(--muted);
-    }
     .api-pre {
       margin: 0;
-      padding: 10px 12px;
+      padding: 12px 14px;
       background: #0B0B0C;
       color: #EDEDEE;
       border: 1px solid var(--term-line);
@@ -607,6 +695,7 @@ export function renderPlaygroundHtml(version: string): string {
       overflow-x: auto;
       white-space: pre-wrap;
       word-break: break-all;
+      min-height: 158px;
     }
 
     /* Toast */
@@ -615,11 +704,11 @@ export function renderPlaygroundHtml(version: string): string {
       right: 20px;
       bottom: 20px;
       z-index: 50;
-      background: rgba(15, 15, 16, 0.92);
+      background: rgba(15, 15, 16, 0.94);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       color: #EDEDEE;
-      border: 1px solid rgba(255, 106, 51, 0.5);
+      border: 1px solid rgba(255, 106, 51, 0.55);
       border-radius: 4px;
       padding: 10px 14px;
       font-family: var(--font-mono);
@@ -681,6 +770,8 @@ export function renderPlaygroundHtml(version: string): string {
       <nav aria-label="Hlavní navigace">
         <a href="#hriste">Hřiště</a>
         <a href="#api">API</a>
+        <a href="#parametry">Parametry</a>
+        <a href="https://github.com/stoyka95/Padomat/blob/main/docs/API.md" target="_blank" rel="noopener">Dokumentace ↗</a>
         <a href="https://github.com/stoyka95/Padomat" target="_blank" rel="noopener">GitHub ↗</a>
         <button id="themeToggle" class="btn-ghost" type="button">Tmavé</button>
       </nav>
@@ -689,14 +780,18 @@ export function renderPlaygroundHtml(version: string): string {
 
   <main>
     <section class="section">
-      <div class="wrap">
-        <h1 class="hero-title">Skloňování českých i&nbsp;cizích jmen. <span class="hero-accent">Lokálně.</span></h1>
-        <p class="hero-sub">Napište jméno a&nbsp;uvidíte pátý pád pro oslovení i&nbsp;všech sedm pádů. U&nbsp;nejednoznačných jmen lze rod určit přímo parametrem v&nbsp;rozhraní i&nbsp;v&nbsp;API.</p>
-        <div class="cmd-box">
-          <code><span class="cmd-prompt">$</span>padomat "Tomáš Dvořák" --pad 5</code>
-          <button class="btn-ghost" type="button" data-copy='padomat "Tomáš Dvořák" --pad 5'>Kopírovat</button>
+      <div class="wrap hero-grid">
+        <div>
+          <h1 class="hero-title">Skloňování českých i&nbsp;cizích jmen. <span class="hero-accent">Lokálně.</span></h1>
+          <p class="hero-sub">Napište jména a&nbsp;okamžitě uvidíte 5. pád pro oslovení, tabulku všech 7 pádů i&nbsp;připravené API volání pro integraci do CRM nebo automatizací.</p>
         </div>
-        <div class="meta-row">v${version} · MIT · 7 pádů · SQLite · české i&nbsp;zahraniční slovníky · LLM volitelný</div>
+        <div>
+          <div class="cmd-box">
+            <code><span class="cmd-prompt">$</span>padomat "Tomáš Dvořák" --pad 5</code>
+            <button class="btn-ghost" type="button" data-copy='padomat "Tomáš Dvořák" --pad 5'>Kopírovat</button>
+          </div>
+          <div class="meta-row">v${version} · MIT · 7 pádů · SQLite · 800+ jmen · LLM volitelný</div>
+        </div>
       </div>
     </section>
 
@@ -704,44 +799,61 @@ export function renderPlaygroundHtml(version: string): string {
       <div class="wrap">
         <div class="section-tag">01 / HŘIŠTĚ</div>
 
+        <div class="preset-strip" role="group" aria-label="Rychlé ukázky">
+          <span class="preset-label">Ukázky:</span>
+          <button class="preset-btn" type="button" data-preset="mix">Mix (výchozí)</button>
+          <button class="preset-btn" type="button" data-preset="cz">Česká jména</button>
+          <button class="preset-btn" type="button" data-preset="intl">Zahraniční jména</button>
+          <button class="preset-btn" type="button" data-preset="titles">Tituly a hodnosti</button>
+          <button class="preset-btn" type="button" data-preset="companies">Firmy a nejasná</button>
+        </div>
+
         <div class="terminal">
           <div class="term-bar">
-            <div class="case-group" role="group" aria-label="Volba pádu">
-              <span class="case-label">Pád</span>
-              <button class="case-btn" type="button" data-case="1" aria-pressed="false">1</button>
-              <button class="case-btn" type="button" data-case="2" aria-pressed="false">2</button>
-              <button class="case-btn" type="button" data-case="3" aria-pressed="false">3</button>
-              <button class="case-btn" type="button" data-case="4" aria-pressed="false">4</button>
-              <button class="case-btn" type="button" data-case="5" aria-pressed="true">5</button>
-              <button class="case-btn" type="button" data-case="6" aria-pressed="false">6</button>
-              <button class="case-btn" type="button" data-case="7" aria-pressed="false">7</button>
+            <div class="term-bar-row">
+              <div class="case-group" role="group" aria-label="Volba pádu">
+                <span class="case-label">Pád</span>
+                <button class="case-btn" type="button" data-case="1" aria-pressed="false">1</button>
+                <button class="case-btn" type="button" data-case="2" aria-pressed="false">2</button>
+                <button class="case-btn" type="button" data-case="3" aria-pressed="false">3</button>
+                <button class="case-btn" type="button" data-case="4" aria-pressed="false">4</button>
+                <button class="case-btn" type="button" data-case="5" aria-pressed="true">5</button>
+                <button class="case-btn" type="button" data-case="6" aria-pressed="false">6</button>
+                <button class="case-btn" type="button" data-case="7" aria-pressed="false">7</button>
+              </div>
+
+              <div class="term-controls">
+                <div class="gender-group" role="group" aria-label="Určení rodu">
+                  <button class="gender-btn" type="button" data-gender="" aria-pressed="true">rod: auto</button>
+                  <button class="gender-btn" type="button" data-gender="m" aria-pressed="false">muž (m)</button>
+                  <button class="gender-btn" type="button" data-gender="f" aria-pressed="false">žena (f)</button>
+                </div>
+                <button id="copyAllBtn" class="term-btn" type="button">Kopírovat vše</button>
+              </div>
             </div>
 
-            <div class="term-controls">
-              <div class="gender-group" role="group" aria-label="Určení rodu">
-                <button class="gender-btn" type="button" data-gender="" aria-pressed="true">rod: auto</button>
-                <button class="gender-btn" type="button" data-gender="m" aria-pressed="false">muž (m)</button>
-                <button class="gender-btn" type="button" data-gender="f" aria-pressed="false">žena (f)</button>
+            <div class="term-bar-row">
+              <div class="term-controls">
+                <label>
+                  oslovení
+                  <select id="optGreeting" title="pouzit-osloveni / use_greeting">
+                    <option value="yes" selected>ano (pane/paní)</option>
+                    <option value="with-title">jen s titulem</option>
+                    <option value="no">ne</option>
+                  </select>
+                </label>
+                <label>
+                  titul
+                  <select id="optTitle" title="pouzit-titul / use_title">
+                    <option value="standalone" selected>bez jména (pane inženýre)</option>
+                    <option value="yes">slovy (pane inženýre Beneši)</option>
+                    <option value="abbr">zkratka (pane Ing. Beneši)</option>
+                    <option value="no">vynechat (pane Beneši)</option>
+                  </select>
+                </label>
+                <label title="pouzit-krestni / use_first"><input id="optFirst" type="checkbox" /> křestní</label>
+                <label title="pouzit-prijmeni / use_last"><input id="optLast" type="checkbox" checked /> příjmení</label>
               </div>
-              <label>
-                oslovení
-                <select id="optGreeting" title="pouzit-osloveni / use_greeting">
-                  <option value="yes" selected>ano (pane/paní)</option>
-                  <option value="with-title">jen s titulem</option>
-                  <option value="no">ne</option>
-                </select>
-              </label>
-              <label title="pouzit-krestni / use_first"><input id="optFirst" type="checkbox" /> křestní</label>
-              <label title="pouzit-prijmeni / use_last"><input id="optLast" type="checkbox" checked /> příjmení</label>
-              <label>
-                titul
-                <select id="optTitle" title="pouzit-titul / use_title">
-                  <option value="standalone" selected>bez jména (pane inženýre)</option>
-                  <option value="yes">slovy (pane inženýre Beneši)</option>
-                  <option value="abbr">zkratka (pane Ing. Beneši)</option>
-                  <option value="no">vynechat (pane Beneši)</option>
-                </select>
-              </label>
             </div>
           </div>
 
@@ -760,7 +872,7 @@ Beta Trade, s.r.o.</textarea>
 
             <div class="term-output-pane">
               <div class="pane-head">
-                <span><span id="liveDot" class="live-dot" aria-hidden="true"></span>Výstup</span>
+                <span><span id="liveDot" class="live-dot" aria-hidden="true"></span>Výstup (kliknutím zobrazíte 7 pádů)</span>
                 <span id="latencyLabel">—</span>
               </div>
               <ul id="outputList" class="output-list" aria-live="polite"></ul>
@@ -788,31 +900,26 @@ Beta Trade, s.r.o.</textarea>
 
           <div class="glass-panel" id="api">
             <div class="cases-head">
-              <span>ŽIVÉ API VOLÁNÍ (VČETNĚ RODU A&nbsp;TITULU)</span>
+              <span>ŽIVÉ API VOLÁNÍ</span>
               <span>GET /api · POST /v1/decline</span>
             </div>
+            <div class="api-tabs" role="tablist" aria-label="Formát ukázky API">
+              <button class="api-tab" type="button" role="tab" data-api-tab="legacy" aria-selected="true">GET /api</button>
+              <button class="api-tab" type="button" role="tab" data-api-tab="v1" aria-selected="false">POST /v1</button>
+              <button class="api-tab" type="button" role="tab" data-api-tab="curl" aria-selected="false">curl</button>
+              <button class="api-tab" type="button" role="tab" data-api-tab="ps" aria-selected="false">PowerShell</button>
+              <span class="api-tab-spacer"></span>
+              <button id="copyApiBtn" class="btn-ghost" type="button" style="height:28px;font-size:11px;">Kopírovat</button>
+            </div>
             <div class="api-preview">
-              <div class="api-snippet-block">
-                <div class="api-snippet-head">
-                  <span>Legacy GET /api</span>
-                  <button id="copyLegacyBtn" class="btn-ghost" type="button" style="height:28px;font-size:11px;">Kopírovat</button>
-                </div>
-                <pre id="legacyPreview" class="api-pre"></pre>
-              </div>
-              <div class="api-snippet-block">
-                <div class="api-snippet-head">
-                  <span>API v1 POST /v1/decline</span>
-                  <button id="copyV1Btn" class="btn-ghost" type="button" style="height:28px;font-size:11px;">Kopírovat</button>
-                </div>
-                <pre id="v1Preview" class="api-pre"></pre>
-              </div>
+              <pre id="apiCodePreview" class="api-pre"></pre>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="section">
+    <section id="parametry" class="section">
       <div class="wrap">
         <div class="section-tag">02 / PŘEHLED PARAMETRŮ API</div>
         <div class="glass-panel">
@@ -842,7 +949,7 @@ Beta Trade, s.r.o.</textarea>
                 <td>Oslovení</td>
                 <td class="col-form">pouzit-osloveni=ano | s-titulem | ne</td>
                 <td class="col-form">use_greeting: "yes" | "with-title" | "no"</td>
-                <td>Vždy „pane/paní“ · jen když má osoba titul · bez „pane/paní“</td>
+                <td>Vždy „pane/paní“ · jen s&nbsp;titulem · bez „pane/paní“</td>
               </tr>
               <tr>
                 <td>Křestní / Příjmení</td>
@@ -864,7 +971,7 @@ Beta Trade, s.r.o.</textarea>
   </main>
 
   <footer class="wrap">
-    <span>pádomat v${version} · MIT</span>
+    <span>pádomat v${version} · MIT · <a href="https://github.com/stoyka95/Padomat/blob/main/docs/API.md" target="_blank" rel="noopener">Úplná API dokumentace ↗</a></span>
     <span><a href="/healthz" target="_blank">/healthz ↗</a> · Všechna data zůstávají lokálně.</span>
   </footer>
 
@@ -881,9 +988,20 @@ Beta Trade, s.r.o.</textarea>
       7: 'instrumentál'
     };
 
+    const PRESETS = {
+      mix: 'Tomáš Dvořák\\nJana Nováková\\nIng. Pavel Beneš\\nMykola Kovalenko\\nBeta Trade, s.r.o.',
+      cz: 'Petr Svoboda\\nZdeněk Kučera\\nMarek Novotný\\nKateřina Procházková\\nEva Veselá',
+      intl: 'Mykola Kovalenko\\nOlena Melnyk\\nJohn Moore\\nKarl Hoffmann\\nMarco Rossi\\nElena Garcia',
+      titles: 'Ing. Pavel Beneš\\nMUDr. Jana Nováková\\nprof. Petr Svoboda\\nMgr. Eva Králová\\nPavel Beneš, MBA',
+      companies: 'Beta Trade, s.r.o.\\nAlfa Invest a.s.\\nAlex Novák\\nNikola Dvořáková\\ninfo@example.com'
+    };
+
     let currentCase = 5;
-    let currentGender = null; // null | 'm' | 'f'
+    let currentGender = null;
+    let currentApiTab = 'legacy';
     let selectedIndex = 0;
+    let lastResults = [];
+    let currentApiSnippets = { legacy: '', v1: '', curl: '', ps: '' };
     let debounceTimer = null;
     let toastTimer = null;
 
@@ -895,10 +1013,10 @@ Beta Trade, s.r.o.</textarea>
       toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1800);
     }
 
-    async function copyText(text) {
+    async function copyText(text, label) {
       try {
         await navigator.clipboard.writeText(text);
-        showToast('Zkopírováno do schránky ✓');
+        showToast(label || 'Zkopírováno do schránky ✓');
       } catch {
         showToast('Kopírování selhalo');
       }
@@ -924,29 +1042,6 @@ Beta Trade, s.r.o.</textarea>
       btn.addEventListener('click', () => copyText(btn.getAttribute('data-copy') || ''));
     });
 
-    // Case buttons
-    document.querySelectorAll('.case-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        currentCase = Number(btn.getAttribute('data-case'));
-        document.querySelectorAll('.case-btn').forEach((b) => {
-          b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
-        });
-        runDecline();
-      });
-    });
-
-    // Gender buttons
-    document.querySelectorAll('.gender-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const val = btn.getAttribute('data-gender');
-        currentGender = val ? val : null;
-        document.querySelectorAll('.gender-btn').forEach((b) => {
-          b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
-        });
-        runDecline();
-      });
-    });
-
     const namesInput = document.getElementById('namesInput');
     const optGreeting = document.getElementById('optGreeting');
     const optFirst = document.getElementById('optFirst');
@@ -959,13 +1054,58 @@ Beta Trade, s.r.o.</textarea>
     const selectedNameLabel = document.getElementById('selectedNameLabel');
     const selectedMetaLabel = document.getElementById('selectedMetaLabel');
     const casesBody = document.getElementById('casesBody');
-    const legacyPreview = document.getElementById('legacyPreview');
-    const v1Preview = document.getElementById('v1Preview');
-    const copyLegacyBtn = document.getElementById('copyLegacyBtn');
-    const copyV1Btn = document.getElementById('copyV1Btn');
+    const apiCodePreview = document.getElementById('apiCodePreview');
 
-    copyLegacyBtn.addEventListener('click', () => copyText(legacyPreview.textContent || ''));
-    copyV1Btn.addEventListener('click', () => copyText(v1Preview.textContent || ''));
+    document.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-preset');
+        if (key && PRESETS[key]) {
+          namesInput.value = PRESETS[key];
+          selectedIndex = 0;
+          runDecline();
+        }
+      });
+    });
+
+    document.getElementById('copyAllBtn').addEventListener('click', () => {
+      const text = lastResults.map((r) => r.output).join('\\n');
+      if (text) copyText(text, 'Zkopírováno všech ' + lastResults.length + ' výsledků ✓');
+    });
+
+    document.getElementById('copyApiBtn').addEventListener('click', () => {
+      copyText(currentApiSnippets[currentApiTab] || '');
+    });
+
+    document.querySelectorAll('.api-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        currentApiTab = tab.getAttribute('data-api-tab') || 'legacy';
+        document.querySelectorAll('.api-tab').forEach((t) => {
+          t.setAttribute('aria-selected', t === tab ? 'true' : 'false');
+        });
+        apiCodePreview.textContent = currentApiSnippets[currentApiTab] || '';
+      });
+    });
+
+    document.querySelectorAll('.case-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentCase = Number(btn.getAttribute('data-case'));
+        document.querySelectorAll('.case-btn').forEach((b) => {
+          b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+        });
+        runDecline();
+      });
+    });
+
+    document.querySelectorAll('.gender-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.getAttribute('data-gender');
+        currentGender = val ? val : null;
+        document.querySelectorAll('.gender-btn').forEach((b) => {
+          b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
+        });
+        runDecline();
+      });
+    });
 
     function getOptions() {
       return {
@@ -978,10 +1118,11 @@ Beta Trade, s.r.o.</textarea>
 
     function updateApiPreview(name) {
       const origin = window.location.origin;
+      const sample = name || 'Tomáš Dvořák';
       const params = new URLSearchParams({
         pad: String(currentCase),
         format: 'json',
-        jmeno: name || 'Tomáš Dvořák'
+        jmeno: sample
       });
       if (currentGender === 'f') params.set('pohlavi', '1');
       if (currentGender === 'm') params.set('pohlavi', '2');
@@ -993,14 +1134,22 @@ Beta Trade, s.r.o.</textarea>
       if (optTitle.value === 'no') params.set('pouzit-titul', 'ne');
       if (optTitle.value === 'abbr') params.set('pouzit-titul', 'zkratka');
 
-      legacyPreview.textContent = origin + '/api?' + params.toString();
-
+      const legacyUrl = origin + '/api?' + params.toString();
       const payload = {
-        names: [{ name: name || 'Tomáš Dvořák', gender: currentGender }],
+        names: [{ name: sample, gender: currentGender }],
         case: currentCase,
         options: getOptions()
       };
-      v1Preview.textContent = JSON.stringify(payload, null, 2);
+      const payloadJson = JSON.stringify(payload, null, 2);
+      const payloadCompact = JSON.stringify(payload);
+
+      currentApiSnippets = {
+        legacy: legacyUrl,
+        v1: payloadJson,
+        curl: "curl -s -X POST \\"" + origin + "/v1/decline\\" \\\\\\n  -H \\"content-type: application/json\\" \\\\\\n  -d '" + payloadCompact.replace(/'/g, "'\\\\''") + "'",
+        ps: "Invoke-RestMethod -Method Post -Uri \\"" + origin + "/v1/decline\\" \`\\n  -ContentType \\"application/json; charset=utf-8\\" \`\\n  -Body '" + payloadCompact.replace(/'/g, "''") + "' | ConvertTo-Json -Depth 4"
+      };
+      apiCodePreview.textContent = currentApiSnippets[currentApiTab] || '';
     }
 
     async function loadAllCases(name) {
@@ -1053,6 +1202,7 @@ Beta Trade, s.r.o.</textarea>
       const names = namesInput.value.split(/\\r?\\n/).map((s) => s.trim()).filter(Boolean);
       countLabel.textContent = names.length + (names.length === 1 ? ' jméno' : names.length >= 2 && names.length <= 4 ? ' jména' : ' jmen');
       if (names.length === 0) {
+        lastResults = [];
         outputList.innerHTML = '';
         casesBody.innerHTML = '';
         updateApiPreview('');
@@ -1076,11 +1226,12 @@ Beta Trade, s.r.o.</textarea>
       latencyLabel.textContent = ms + ' ms';
       setTimeout(() => liveDot.classList.remove('busy'), 120);
 
+      lastResults = data.results || [];
       outputList.innerHTML = '';
-      (data.results || []).forEach((item, idx) => {
+      lastResults.forEach((item, idx) => {
         const li = document.createElement('li');
         li.className = 'output-row' + (idx === selectedIndex ? ' selected' : '');
-        li.style.animationDelay = (idx * 28) + 'ms';
+        li.style.animationDelay = (idx * 26) + 'ms';
         li.addEventListener('click', () => {
           selectedIndex = idx;
           document.querySelectorAll('.output-row').forEach((el, i) => {
@@ -1100,6 +1251,14 @@ Beta Trade, s.r.o.</textarea>
 
         const meta = document.createElement('div');
         meta.className = 'output-meta';
+        const copyOne = document.createElement('button');
+        copyOne.type = 'button';
+        copyOne.className = 'row-copy-btn';
+        copyOne.textContent = 'Kopírovat';
+        copyOne.addEventListener('click', (e) => {
+          e.stopPropagation();
+          copyText(item.output, 'Zkopírováno: ' + item.output);
+        });
         const gTag = document.createElement('span');
         gTag.className = 'gender-tag';
         gTag.textContent = item.gender;
@@ -1107,7 +1266,7 @@ Beta Trade, s.r.o.</textarea>
         sq.className = 'status-sq ' + (item.source === 'neutral' ? 'st-warn' : 'st-ok');
         const txt = document.createElement('span');
         txt.textContent = (item.source === 'neutral' ? 'neutrální' : item.source) + ' · ' + Math.round(item.confidence * 100) + ' %';
-        meta.append(gTag, sq, txt);
+        meta.append(copyOne, gTag, sq, txt);
 
         li.append(left, meta);
         outputList.appendChild(li);

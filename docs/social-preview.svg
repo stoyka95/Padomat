@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="Pádomat — skloňování českých i cizích osobních jmen">
+  <defs>
+    <radialGradient id="glow" cx="18%" cy="12%" r="55%">
+      <stop offset="0%" stop-color="#FF6A33" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#0B0B0C" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FF5A1F"/>
+      <stop offset="100%" stop-color="#FF945E"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="640" fill="#0B0B0C"/>
+  <rect width="1280" height="640" fill="url(#glow)"/>
+  <line x1="0" y1="88" x2="1280" y2="88" stroke="#25252A" stroke-width="1"/>
+  <line x1="0" y1="556" x2="1280" y2="556" stroke="#25252A" stroke-width="1"/>
+
+  <rect x="72" y="36" width="16" height="16" rx="2" fill="url(#accentGrad)"/>
+  <text x="104" y="51" fill="#EDEDEE" font-family="Geist Mono, JetBrains Mono, ui-monospace, monospace" font-size="24" font-weight="600">pádomat</text>
+  <text x="935" y="50" fill="#8A8A92" font-family="Geist Mono, JetBrains Mono, ui-monospace, monospace" font-size="16">OPEN-SOURCE · MIT · LOCAL-FIRST</text>
+
+  <text x="72" y="198" fill="#EDEDEE" font-family="Geist Sans, Inter, system-ui, sans-serif" font-size="58" font-weight="600" letter-spacing="-1.5">Skloňování českých jmen.</text>
+  <text x="72" y="264" fill="url(#accentGrad)" font-family="Geist Sans, Inter, system-ui, sans-serif" font-size="58" font-weight="600" letter-spacing="-1.5">Lokálně, bez účtu.</text>
+  <text x="72" y="318" fill="#8A8A92" font-family="Geist Sans, Inter, system-ui, sans-serif" font-size="22">Všech 7 pádů · vokativ pro oslovení · české i cizí jména · tituly · firmy · REST API &amp; CLI</text>
+
+  <rect x="72" y="362" width="1136" height="156" rx="4" fill="#111113" stroke="#25252A" stroke-width="1"/>
+  <rect x="72" y="362" width="1136" height="2" fill="url(#accentGrad)" opacity="0.65"/>
+
+  <g font-family="Geist Mono, JetBrains Mono, ui-monospace, monospace" font-size="22">
+    <text x="104" y="416" fill="#8A8A92">$</text>
+    <text x="132" y="416" fill="#EDEDEE">padomat "Tomáš Dvořák" --pad 5</text>
+    <text x="690" y="416" fill="#FF8A5C" font-weight="600">→ pane Dvořáku</text>
+
+    <text x="104" y="456" fill="#8A8A92">$</text>
+    <text x="132" y="456" fill="#EDEDEE">padomat "Ing. Pavel Beneš" --pad 5</text>
+    <text x="690" y="456" fill="#FF8A5C" font-weight="600">→ pane inženýre</text>
+
+    <text x="104" y="496" fill="#8A8A92">$</text>
+    <text x="132" y="496" fill="#EDEDEE">padomat "Mykola Kovalenko" --pad 5</text>
+    <text x="690" y="496" fill="#FF8A5C" font-weight="600">→ pane Kovalenko</text>
+  </g>
+
+  <text x="72" y="604" fill="#8A8A92" font-family="Geist Mono, JetBrains Mono, ui-monospace, monospace" font-size="16">github.com/stoyka95/Padomat</text>
+  <text x="860" y="604" fill="#8A8A92" font-family="Geist Mono, JetBrains Mono, ui-monospace, monospace" font-size="16">TypeScript · Hono · SQLite · Postgres</text>
+</svg>
