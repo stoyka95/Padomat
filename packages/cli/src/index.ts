@@ -60,6 +60,7 @@ Použití:
   padomat import <soubor.jsonl>
   padomat export [--status verified]
   padomat warmup <soubor.txt>
+  padomat clear-cache
 
 Volby pro skloňování:
   --pad <0..7>          Číslo pádu (výchozí 5; 0 = rod)
@@ -210,6 +211,21 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<vo
       );
       const neutral = results.filter((r) => r.source === 'neutral').length;
       console.log(`Předehřáto ${results.length} jmen (neutrálních: ${neutral}).`);
+    } finally {
+      store.close();
+    }
+    return;
+  }
+
+  if (subcommand === 'clear-cache') {
+    const { values } = parseArgs({
+      args: argv.slice(1),
+      options: { db: { type: 'string', default: defaultDbPath() } },
+    });
+    const store = openStore(values.db);
+    try {
+      const removed = store.clearAutoRulesCache();
+      console.log(`Smazáno ${removed} automaticky nacachovaných záznamů z pravidel (ověřené a seed záznamy zůstaly zachovány).`);
     } finally {
       store.close();
     }

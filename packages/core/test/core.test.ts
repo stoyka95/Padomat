@@ -146,6 +146,45 @@ describe('@padomat/core validation & pipeline', () => {
     expect(withHint.output).toBe('pane Kovalenko');
   });
 
+  it('declines foreign male surnames (-e, -nn/-ll/-tt, -i/-y, -cs/-sh/-sch/-x) with default minConfidence', async () => {
+    const samples: Array<[string, string]> = [
+      ['John Moore', 'pane Moore'],
+      ['John Stone', 'pane Stone'],
+      ['Martin Lange', 'pane Lange'],
+      ['Karl Hoffmann', 'pane Hoffmanne'],
+      ['Hans Neumann', 'pane Neumanne'],
+      ['David Scott', 'pane Scotte'],
+      ['Robert Campbell', 'pane Campbelle'],
+      ['Marco Rossi', 'pane Rossi'],
+      ['Patrick Murphy', 'pane Murphy'],
+      ['Piotr Kowalski', 'pane Kowalski'],
+      ['László Kovács', 'pane Kovácsi'],
+      ['George Bush', 'pane Bushi'],
+      ['Karl Marx', 'pane Marxi'],
+    ];
+    for (const [name, expected] of samples) {
+      const res = await decline(name, { case: 5 });
+      expect(res.source).not.toBe('neutral');
+      expect(res.gender).toBe('m');
+      expect(res.output).toBe(expected);
+    }
+  });
+
+  it('keeps non-přechýlená and foreign female surnames uninflected (incl. -a endings)', async () => {
+    const samples: Array<[string, string]> = [
+      ['Nataliya Svoboda', 'paní Svoboda'],
+      ['Elena Garcia', 'paní Garcia'],
+      ['Olena Kovalenko', 'paní Kovalenko'],
+      ['Sarah Moore', 'paní Moore'],
+      ['Markéta Novák', 'paní Novák'],
+    ];
+    for (const [name, expected] of samples) {
+      const res = await decline(name, { case: 5 });
+      expect(res.gender).toBe('f');
+      expect(res.output).toBe(expected);
+    }
+  });
+
   it('uses LLM fallback for low-confidence foreign surname and saves as review', async () => {
     const store = new MemoryNameStore();
     const mockLlm: LlmProvider = {

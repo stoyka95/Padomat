@@ -254,6 +254,14 @@ export class SqliteNameStore implements NameStore {
     return rows.map(rowToToken);
   }
 
+  /** Delete auto-cached rule entries (keeps verified, seed, manual, and llm entries). */
+  clearAutoRulesCache(): number {
+    const res = this.db
+      .prepare(`DELETE FROM name_tokens WHERE source = 'rules' AND status IN ('auto', 'review')`)
+      .run();
+    return Number(res.changes);
+  }
+
   close(): void {
     this.db.close();
   }
