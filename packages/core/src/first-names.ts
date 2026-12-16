@@ -141,7 +141,7 @@ const MALE_NAMES: readonly string[] = [
   'adnan', 'aleksandar', 'almir', 'amir', 'ante', 'arben', 'armin', 'atanas', 'besnik', 'bojan',
   'borna', 'boyan', 'branko', 'damir', 'darko', 'dejan', 'dimitar', 'dino', 'domagoj', 'dragan',
   'driton', 'edin', 'eldar', 'emir', 'faruk', 'fatmir', 'gentian', 'georgi', 'goran', 'haris',
-  'hristo', 'hrvoje', 'ilir', 'ivaylo', 'josip', 'kaloyan', 'kenan', 'krasimir', 'krešimir',
+  'hristo', 'hrvoje', 'ilija', 'ilir', 'ivaylo', 'josip', 'kaloyan', 'kenan', 'krasimir', 'krešimir',
   'lazar', 'luan', 'marin', 'mateja', 'miloš', 'nemanja', 'nenad', 'ognjen', 'ognyan', 'petar',
   'petko', 'plamen', 'rumen', 'senad', 'shpend', 'slavko', 'stjepan', 'stoyan', 'svetoslav',
   'tarik', 'tin', 'todor', 'tomislav', 'uroš', 'valon', 'vedran', 'veljko', 'ventsislav',
@@ -328,6 +328,8 @@ const FEMALE_NAMES: readonly string[] = [
   'sinem', 'sneha', 'sonal', 'sonam', 'songul', 'suheyla', 'sultan', 'sumeyye', 'sunita', 'swati',
   'tanvi', 'tuba', 'tugba', 'tugce', 'tulay', 'tulin', 'turkan', 'ulku', 'ummu', 'yasemin',
   'yeliz', 'yesim', 'yildiz', 'zehra', 'zeynep', 'zubeyde', 'zuleyha',
+  'adrianna', 'christiana', 'georgianna', 'julianna', 'kristianna', 'krystyna', 'lilianna',
+  'marianna', 'rosanna', 'roxanna',
 ];
 
 const UNISEX_NAMES: readonly string[] = [
@@ -338,25 +340,38 @@ const UNISEX_NAMES: readonly string[] = [
   'anh', 'minh', 'thanh', 'khanh', 'binh', 'tam', 'ha', 'van', 'chi', 'maris', 'jasmin', 'deniz',
 ];
 
-function buildFirstNameIndex(): { exact: Map<string, Gender>; folded: Map<string, Gender> } {
+/** Collapse consecutive identical letters for spelling-variant fallback (e.g. "marianna" -> "mariana"). */
+function collapseDoubleLetters(s: string): string {
+  return s.replace(/(.)\1+/gu, '$1');
+}
+
+function buildFirstNameIndex(): {
+  exact: Map<string, Gender>;
+  folded: Map<string, Gender>;
+  deduped: Map<string, Gender>;
+} {
   const exact = new Map<string, Gender>();
   const folded = new Map<string, Gender>();
+  const deduped = new Map<string, Gender>();
+
+  const putIn = (map: Map<string, Gender>, key: string, g: Gender) => {
+    const prev = map.get(key);
+    if (!prev) {
+      map.set(key, g);
+    } else if (prev !== g) {
+      map.set(key, 'fm');
+    }
+  };
 
   const put = (raw: string, g: Gender) => {
     const norm = normalizeToken(raw);
     const fold = stripDiacritics(norm);
-    const prev = exact.get(norm);
-    if (!prev) {
-      exact.set(norm, g);
-    } else if (prev !== g) {
-      exact.set(norm, 'fm');
-    }
-
-    const prevFold = folded.get(fold);
-    if (!prevFold) {
-      folded.set(fold, g);
-    } else if (prevFold !== g) {
-      folded.set(fold, 'fm');
+    const dedup = collapseDoubleLetters(fold);
+    putIn(exact, norm, g);
+    putIn(folded, fold, g);
+    // Only index collapsed forms of length >= 4 to avoid spurious short collisions
+    if (dedup.length >= 4) {
+      putIn(deduped, dedup, g);
     }
   };
 
@@ -365,23 +380,24 @@ function buildFirstNameIndex(): { exact: Map<string, Gender>; folded: Map<string
   for (const n of UNISEX_NAMES) {
     const norm = normalizeToken(n);
     const fold = stripDiacritics(norm);
+    const dedup = collapseDoubleLetters(fold);
     // In Czech context, Andrea is unambiguously female unless overridden by gender param
-    if (norm === 'andrea') {
-      exact.set(norm, 'f');
-      folded.set(fold, 'f');
-    } else {
-      exact.set(norm, 'fm');
-      folded.set(fold, 'fm');
-    }
+    const target: Gender = norm === 'andrea' ? 'f' : 'fm';
+    exact.set(norm, target);
+    folded.set(fold, target);
+    if (dedup.length >= 4) deduped.set(dedup, target);
   }
 
-  return { exact, folded };
+  return { exact, folded, deduped };
 }
 
 const INDEX = buildFirstNameIndex();
 
 /**
- * Look up gender for a first name (exact normalized match first, then diacritic-stripped fallback).
+ * Look up gender for a first name:
+ * 1. Exact normalized match
+ * 2. Diacritic-stripped fallback (e.g. "Tomas" -> "tomas")
+ * 3. Conflict-safe collapsed-double-letter fallback (e.g. "Marianna" -> "mariana", "Viktoriia" -> "viktoria")
  */
 export function lookupFirstNameGender(
   token: string,
@@ -393,5 +409,12 @@ export function lookupFirstNameGender(
 
   const folded = stripDiacritics(norm);
   if (customKnown?.has(folded)) return customKnown.get(folded);
-  return INDEX.folded.get(folded);
+  if (INDEX.folded.has(folded)) return INDEX.folded.get(folded);
+
+  const dedup = collapseDoubleLetters(folded);
+  if (dedup.length >= 4) {
+    if (customKnown?.has(dedup)) return customKnown.get(dedup);
+    return INDEX.deduped.get(dedup);
+  }
+  return undefined;
 }

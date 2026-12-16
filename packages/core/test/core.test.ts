@@ -185,6 +185,26 @@ describe('@padomat/core validation & pipeline', () => {
     }
   });
 
+  it('recognizes double-letter spelling variants and unambiguous feminine suffixes without misgendering male names', async () => {
+    const femaleVariants: Array<[string, string]> = [
+      ['Marianna Svoboda', 'paní Marianno Svoboda'],
+      ['Lilianna Novák', 'paní Lilianno Novák'],
+      ['Svetoslava Kovalenko', 'paní Svetoslavo Kovalenko'],
+      ['Antonella Rossi', 'paní Antonello Rossi'],
+      ['Vasilina Melnyk', 'paní Vasilino Melnyk'],
+    ];
+    for (const [name, expected] of femaleVariants) {
+      const res = await decline(name, { case: 5, options: { useFirst: true } });
+      expect(res.gender).toBe('f');
+      expect(res.output).toBe(expected);
+    }
+
+    // Male -ija name in dictionary still resolves to male
+    const maleIlija = await decline('Ilija Novák', { case: 5 });
+    expect(maleIlija.gender).toBe('m');
+    expect(maleIlija.output).toBe('pane Nováku');
+  });
+
   it('uses LLM fallback for low-confidence foreign surname and saves as review', async () => {
     const store = new MemoryNameStore();
     const mockLlm: LlmProvider = {
