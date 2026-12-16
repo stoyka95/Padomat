@@ -723,15 +723,23 @@ export function renderPlaygroundHtml(version: string): string {
                 <button class="gender-btn" type="button" data-gender="m" aria-pressed="false">muž (m)</button>
                 <button class="gender-btn" type="button" data-gender="f" aria-pressed="false">žena (f)</button>
               </div>
-              <label><input id="optGreeting" type="checkbox" checked /> oslovení</label>
-              <label><input id="optFirst" type="checkbox" /> křestní</label>
+              <label>
+                oslovení
+                <select id="optGreeting" title="pouzit-osloveni / use_greeting">
+                  <option value="yes" selected>ano (pane/paní)</option>
+                  <option value="with-title">jen s titulem</option>
+                  <option value="no">ne</option>
+                </select>
+              </label>
+              <label title="pouzit-krestni / use_first"><input id="optFirst" type="checkbox" /> křestní</label>
+              <label title="pouzit-prijmeni / use_last"><input id="optLast" type="checkbox" checked /> příjmení</label>
               <label>
                 titul
-                <select id="optTitle">
-                  <option value="standalone" selected>bez jména</option>
-                  <option value="yes">slovy</option>
-                  <option value="abbr">zkratka</option>
-                  <option value="no">vynechat</option>
+                <select id="optTitle" title="pouzit-titul / use_title">
+                  <option value="standalone" selected>bez jména (pane inženýre)</option>
+                  <option value="yes">slovy (pane inženýre Beneši)</option>
+                  <option value="abbr">zkratka (pane Ing. Beneši)</option>
+                  <option value="no">vynechat (pane Beneši)</option>
                 </select>
               </label>
             </div>
@@ -780,26 +788,76 @@ Beta Trade, s.r.o.</textarea>
 
           <div class="glass-panel" id="api">
             <div class="cases-head">
-              <span>ŽIVÉ API VOLÁNÍ (VČETNĚ RODU)</span>
+              <span>ŽIVÉ API VOLÁNÍ (VČETNĚ RODU A&nbsp;TITULU)</span>
               <span>GET /api · POST /v1/decline</span>
             </div>
             <div class="api-preview">
               <div class="api-snippet-block">
                 <div class="api-snippet-head">
-                  <span>Legacy GET /api (pohlavi=0|1|2 nebo m|f)</span>
+                  <span>Legacy GET /api</span>
                   <button id="copyLegacyBtn" class="btn-ghost" type="button" style="height:28px;font-size:11px;">Kopírovat</button>
                 </div>
                 <pre id="legacyPreview" class="api-pre"></pre>
               </div>
               <div class="api-snippet-block">
                 <div class="api-snippet-head">
-                  <span>API v1 POST /v1/decline (gender: "m" | "f" | null)</span>
+                  <span>API v1 POST /v1/decline</span>
                   <button id="copyV1Btn" class="btn-ghost" type="button" style="height:28px;font-size:11px;">Kopírovat</button>
                 </div>
                 <pre id="v1Preview" class="api-pre"></pre>
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="wrap">
+        <div class="section-tag">02 / PŘEHLED PARAMETRŮ API</div>
+        <div class="glass-panel">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Volba</th>
+                <th>Legacy GET /api</th>
+                <th>API v1 (JSON options)</th>
+                <th>Chování (příklad: Ing. Pavel Beneš)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Rod</td>
+                <td class="col-form">pohlavi=0 | 1 | 2 (nebo m | f)</td>
+                <td class="col-form">gender: null | "f" | "m"</td>
+                <td>Auto / žena / muž (přepíše detekci u&nbsp;cizích a&nbsp;obourodých jmen)</td>
+              </tr>
+              <tr>
+                <td>Titul</td>
+                <td class="col-form">pouzit-titul=bez-jmena | ano | zkratka | ne</td>
+                <td class="col-form">use_title: "standalone" | "yes" | "abbr" | "no"</td>
+                <td><code>pane inženýre</code> · <code>pane inženýre Beneši</code> · <code>pane Ing. Beneši</code> · <code>pane Beneši</code></td>
+              </tr>
+              <tr>
+                <td>Oslovení</td>
+                <td class="col-form">pouzit-osloveni=ano | s-titulem | ne</td>
+                <td class="col-form">use_greeting: "yes" | "with-title" | "no"</td>
+                <td>Vždy „pane/paní“ · jen když má osoba titul · bez „pane/paní“</td>
+              </tr>
+              <tr>
+                <td>Křestní / Příjmení</td>
+                <td class="col-form">pouzit-krestni=ne|ano · pouzit-prijmeni=ano|ne</td>
+                <td class="col-form">use_first: false|true · use_last: true|false</td>
+                <td>Zda ve výstupu zobrazit křestní jméno a&nbsp;příjmení</td>
+              </tr>
+              <tr>
+                <td>Přivlastňovací</td>
+                <td class="col-form">privlastnovaci-rod=muzsky-n | zensky | …</td>
+                <td class="col-form">possessive: "muzsky-n" | "zensky" | …</td>
+                <td><code>Dvořákův</code>, <code>Dvořákova</code>, <code>Dvořákovy</code> (ignoruje oslovení)</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -892,6 +950,7 @@ Beta Trade, s.r.o.</textarea>
     const namesInput = document.getElementById('namesInput');
     const optGreeting = document.getElementById('optGreeting');
     const optFirst = document.getElementById('optFirst');
+    const optLast = document.getElementById('optLast');
     const optTitle = document.getElementById('optTitle');
     const outputList = document.getElementById('outputList');
     const countLabel = document.getElementById('countLabel');
@@ -910,8 +969,9 @@ Beta Trade, s.r.o.</textarea>
 
     function getOptions() {
       return {
-        use_greeting: optGreeting.checked ? 'yes' : 'no',
+        use_greeting: optGreeting.value,
         use_first: optFirst.checked,
+        use_last: optLast.checked,
         use_title: optTitle.value
       };
     }
@@ -926,7 +986,9 @@ Beta Trade, s.r.o.</textarea>
       if (currentGender === 'f') params.set('pohlavi', '1');
       if (currentGender === 'm') params.set('pohlavi', '2');
       if (optFirst.checked) params.set('pouzit-krestni', 'ano');
-      if (!optGreeting.checked) params.set('pouzit-osloveni', 'ne');
+      if (!optLast.checked) params.set('pouzit-prijmeni', 'ne');
+      if (optGreeting.value === 'no') params.set('pouzit-osloveni', 'ne');
+      if (optGreeting.value === 'with-title') params.set('pouzit-osloveni', 's-titulem');
       if (optTitle.value === 'yes') params.set('pouzit-titul', 'ano');
       if (optTitle.value === 'no') params.set('pouzit-titul', 'ne');
       if (optTitle.value === 'abbr') params.set('pouzit-titul', 'zkratka');
@@ -1062,6 +1124,7 @@ Beta Trade, s.r.o.</textarea>
     namesInput.addEventListener('input', schedule);
     optGreeting.addEventListener('change', runDecline);
     optFirst.addEventListener('change', runDecline);
+    optLast.addEventListener('change', runDecline);
     optTitle.addEventListener('change', runDecline);
 
     runDecline();

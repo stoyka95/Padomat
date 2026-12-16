@@ -150,4 +150,24 @@ describe('API v1 (/v1/decline, /healthz & / playground)', () => {
     expect(body.results[0]?.gender).toBe('m');
     expect(body.results[0]?.output).toBe('pane Nováku');
   });
+
+  it('handles all pouzit-titul modes consistently even with pouzit-krestni=ano and post-name titles', async () => {
+    // bez-jmena (standalone) keeps standalone title even when pouzit-krestni=ano
+    expect(
+      await (await app.request('/api?pad=5&jmeno=Ing. Pavel Beneš&pouzit-krestni=ano&pouzit-titul=bez-jmena')).text(),
+    ).toBe('pane inženýre');
+    expect(
+      await (await app.request('/api?pad=5&jmeno=Ing. Pavel Beneš&pouzit-krestni=ano&pouzit-titul=ano')).text(),
+    ).toBe('pane inženýre Pavle Beneši');
+    expect(
+      await (await app.request('/api?pad=5&jmeno=Ing. Pavel Beneš&pouzit-krestni=ano&pouzit-titul=zkratka')).text(),
+    ).toBe('pane Ing. Pavle Beneši');
+    expect(
+      await (await app.request('/api?pad=5&jmeno=Ing. Pavel Beneš&pouzit-krestni=ano&pouzit-titul=ne')).text(),
+    ).toBe('pane Pavle Beneši');
+    // Post-name title abbreviation stays after the surname
+    expect(
+      await (await app.request('/api?pad=5&jmeno=Pavel Beneš, MBA&pouzit-titul=zkratka')).text(),
+    ).toBe('pane Beneši, MBA');
+  });
 });

@@ -426,9 +426,10 @@ export class PadomatEngine {
       };
     }
 
-    // Decide whether standalone title mode applies (e.g. "Ing. Pavel Beneš" -> "pane inženýre")
+    // Decide whether standalone title mode applies (e.g. "Ing. Pavel Beneš" -> "pane inženýre").
+    // In standalone ('bez-jmena') mode, a speakable title replaces both first and last name.
     const useStandaloneTitle =
-      opts.useTitle === 'standalone' && Boolean(titleDeclined) && !opts.useFirst;
+      opts.useTitle === 'standalone' && Boolean(titleDeclined);
 
     const wantFirst = !useStandaloneTitle && (opts.useFirst === true || typeof opts.useFirst === 'string' || (!effectiveLast && Boolean(effectiveFirst)));
     const wantLast = !useStandaloneTitle && (opts.useLast === true || typeof opts.useLast === 'string') && Boolean(effectiveLast);
@@ -489,28 +490,32 @@ export class PadomatEngine {
 
     // Compose output string
     const parts: string[] = [];
-    const hasTitle = Boolean(highestTitle);
+    const hasTitleInOutput = Boolean(highestTitle) && opts.useTitle !== 'no';
     const shouldGreet =
       targetCase === 5 &&
-      (opts.useGreeting === 'yes' || (opts.useGreeting === 'with-title' && hasTitle));
+      (opts.useGreeting === 'yes' || (opts.useGreeting === 'with-title' && hasTitleInOutput));
 
     if (shouldGreet) {
       parts.push(parsed.gender === 'f' ? opts.greetingFemale : opts.greetingMale);
     }
 
+    let output: string;
     if (useStandaloneTitle && titleDeclined) {
       parts.push(titleDeclined);
+      output = parts.join(' ').trim();
     } else {
       if (opts.useTitle === 'yes' && titleDeclined) {
         parts.push(titleDeclined);
-      } else if (opts.useTitle === 'abbr' && highestTitle) {
+      } else if (opts.useTitle === 'abbr' && highestTitle && highestTitle.beforeName) {
         parts.push(highestTitle.abbr);
       }
       if (declinedFirst) parts.push(declinedFirst);
       if (declinedLast) parts.push(declinedLast);
+      output = parts.join(' ').trim();
+      if (opts.useTitle === 'abbr' && highestTitle && !highestTitle.beforeName && output) {
+        output = `${output}, ${highestTitle.abbr}`;
+      }
     }
-
-    const output = parts.join(' ').trim();
     if (!output) {
       return {
         input: input.name,
