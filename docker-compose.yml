@@ -1,0 +1,24 @@
+services:
+  padomat:
+    build: .
+    container_name: padomat
+    restart: unless-stopped
+    ports:
+      # Exposed only to localhost on the host; put Caddy or Nginx in front for HTTPS.
+      - "127.0.0.1:8787:8787"
+    env_file:
+      - .env
+    environment:
+      PADOMAT_HOST: "0.0.0.0"
+      PADOMAT_PORT: "8787"
+      PADOMAT_DB_PATH: "/data/padomat.sqlite"
+    volumes:
+      - padomat_data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  padomat_data:

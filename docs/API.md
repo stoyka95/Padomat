@@ -1,6 +1,7 @@
 # Dokumentace API — Pádomat
 
-Kompletní technická reference pro HTTP rozhraní (`GET /api`, `POST /v1/decline`, `GET /healthz`), JavaScript/TypeScript knihovnu `@padomat/core` a příkazovou řádku `padomat`.
+Kompletní technická reference pro HTTP rozhraní (`GET /api`, `POST /v1/decline`, `GET /healthz`), JavaScript/TypeScript knihovnu `@padomat/core` a příkazovou řádku `padomat`.  
+Pro nasazení na VPS, doménu, Supabase, Docker a strategie cachování viz **[docs/DEPLOYMENT.md](DEPLOYMENT.md)**.
 
 ---
 

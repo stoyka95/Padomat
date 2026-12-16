@@ -9,7 +9,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-FF5A1F.svg?style=flat-square)](tsconfig.base.json)
 [![Local-first](https://img.shields.io/badge/provoz-lok%C3%A1ln%C4%9B%20%C2%B7%20bez%20%C3%BA%C4%8Dtu-1F9D55.svg?style=flat-square)](#rychlý-start)
 
-[Dokumentace API](docs/API.md) · [Architektura (`TECH.md`)](TECH.md) · [Design (`DESIGN.md`)](DESIGN.md) · [Přispívání](CONTRIBUTING.md)
+[Dokumentace API](docs/API.md) · [Nasazení & cachování](docs/DEPLOYMENT.md) · [Architektura (`TECH.md`)](TECH.md) · [Design (`DESIGN.md`)](DESIGN.md) · [Přispívání](CONTRIBUTING.md)
 
 ![Ukázka terminálu Pádomat](docs/terminal-demo.svg)
 
