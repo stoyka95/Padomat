@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { mkdirSync, readFileSync, existsSync } from 'node:fs';
+import { mkdirSync, readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -111,17 +111,29 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<vo
       allowPositionals: true,
       options: { db: { type: 'string', default: defaultDbPath() } },
     });
-    const file = positionals[0];
-    if (!file || !existsSync(file)) {
-      console.error('Chyba: zadejte platnou cestu k JSONL souboru.');
+    const target = positionals[0];
+    if (!target || !existsSync(target)) {
+      console.error('Chyba: zadejte platnou cestu k JSONL souboru nebo adresáři.');
       process.exitCode = 1;
       return;
     }
     const store = openStore(values.db);
     try {
-      const tokens = parseJsonlFile(file);
-      const res = await store.importTokens(tokens);
-      console.log(`Import dokončen: přidáno ${res.added}, aktualizováno ${res.updated}.`);
+      const files = statSync(target).isDirectory()
+        ? readdirSync(target)
+            .filter((f) => f.endsWith('.jsonl'))
+            .sort()
+            .map((f) => join(target, f))
+        : [target];
+      let added = 0;
+      let updated = 0;
+      for (const file of files) {
+        const tokens = parseJsonlFile(file);
+        const res = await store.importTokens(tokens);
+        added += res.added;
+        updated += res.updated;
+      }
+      console.log(`Import dokončen (${files.length} souborů): přidáno ${added}, aktualizováno ${updated}.`);
     } finally {
       store.close();
     }

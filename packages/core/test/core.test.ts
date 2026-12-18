@@ -205,6 +205,35 @@ describe('@padomat/core validation & pipeline', () => {
     expect(maleIlija.output).toBe('pane Nováku');
   });
 
+  it('applies ÚJČ rules for -ých/-ů, -ovie, Slavic -ski, -ě, -aw, -zel, and soft foreign -s/-z', async () => {
+    const cases: Array<[string, string]> = [
+      ['Petr Malých', 'pane Malých'],
+      ['Jana Malých', 'paní Malých'],
+      ['Jan Janů', 'pane Janů'],
+      ['Peter Matejovie', 'pane Matejovie'],
+      ['Jan Purkyně', 'pane Purkyně'],
+      ['George Shaw', 'pane Shaw'],
+      ['Jan Kozel', 'pane Kozle'],
+      ['David Williams', 'pane Williamsi'],
+      ['Tom Jones', 'pane Jonesi'],
+      ['John Davis', 'pane Davisi'],
+      ['Jan Kraus', 'pane Krausi'],
+      ['Pierre Boulez', 'pane Boulezi'],
+      ['Hans Schultz', 'pane Schultzi'],
+    ];
+    for (const [name, expected] of cases) {
+      const res = await decline(name, { case: 5 });
+      expect(res.output).toBe(expected);
+    }
+
+    // Polish/Slavic -ski uses hard adjectival declension (Kowalského / Kowalski / Kowalským)
+    const kowalski = declineTokenByRules('Kowalski', 'last', 'm');
+    expect(kowalski.forms['2']).toBe('Kowalského');
+    expect(kowalski.forms['5']).toBe('Kowalski');
+    expect(kowalski.forms['7']).toBe('Kowalským');
+    expect(kowalski.possessive).toBeUndefined();
+  });
+
   it('uses LLM fallback for low-confidence foreign surname and saves as review', async () => {
     const store = new MemoryNameStore();
     const mockLlm: LlmProvider = {

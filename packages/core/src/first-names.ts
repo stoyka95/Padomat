@@ -28,10 +28,10 @@ const MALE_NAMES: readonly string[] = [
   'kliment', 'konrád', 'konstantin', 'kristián', 'kristian', 'kryštof', 'kuba', 'květoslav',
   'kvido', 'láďa', 'ladislav', 'leopold', 'leo', 'leoš', 'libor', 'lubomír', 'lubor', 'luboš',
   'luděk', 'ludvík', 'lukáš', 'lumír', 'marcel', 'marek', 'marián', 'marian', 'martin', 'matěj',
-  'matej', 'matouš', 'matúš', 'max', 'maxim', 'maxmilián', 'metoděj', 'michal', 'mikuláš',
+  'matej', 'matouš', 'matúš', 'matyáš', 'max', 'maxim', 'maxmilián', 'metoděj', 'michal', 'mikuláš',
   'milan', 'miloň', 'miloslav', 'miloš', 'míra', 'mirek', 'miroslav', 'mojmir', 'mojmír',
   'norbert', 'oldřich', 'oleg', 'oliver', 'ondra', 'ondřej', 'ondrej', 'oskar', 'osvald',
-  'otakar', 'oto', 'otokar', 'otto', 'pavel', 'pavol', 'pepa', 'petr', 'peter', 'péťa', 'pravoslav',
+  'ota', 'otakar', 'oto', 'otokar', 'otto', 'pavel', 'pavol', 'pepa', 'petr', 'peter', 'péťa', 'pravoslav',
   'prokop', 'přemysl', 'radek', 'radim', 'radomil', 'radomír', 'radoslav', 'radovan', 'rastislav',
   'richard', 'robert', 'róbert', 'roland', 'roman', 'rostislav', 'rudolf', 'řehoř', 'samuel',
   'sebastian', 'sebastián', 'sergej', 'silvestr', 'slavomír', 'sláva', 'sobeslav', 'soběslav',
@@ -43,7 +43,7 @@ const MALE_NAMES: readonly string[] = [
 
   // Ukrainian & East Slavic male names (incl. -a / -o endings)
   'mykola', 'nikolaj', 'nikolay', 'oleksandr', 'volodymyr', 'vladimir', 'dmytro', 'dmitry', 'dmitrij',
-  'serhiy', 'serhii', 'sergey', 'andriy', 'andrii', 'andrej', 'andrey', 'petro', 'vasyl', 'vasil',
+  'serhiy', 'serhii', 'serhij', 'sergey', 'andriy', 'andrii', 'andrij', 'andrej', 'andrey', 'petro', 'vasyl', 'vasil',
   'vasiliy', 'vasily', 'maksym', 'taras', 'oleh', 'ihor', 'vitaliy', 'vitalii', 'vitalij', 'vitaly',
   'ruslan', 'yuriy', 'yurii', 'yury', 'jurij', 'pavlo', 'denys', 'artem', 'nazar', 'vladyslav',
   'illia', 'ilya', 'mykyta', 'nikita', 'kostyantyn', 'kostiantyn', 'yevhen', 'yevhenii', 'yevheniy',
@@ -329,7 +329,7 @@ const FEMALE_NAMES: readonly string[] = [
   'tanvi', 'tuba', 'tugba', 'tugce', 'tulay', 'tulin', 'turkan', 'ulku', 'ummu', 'yasemin',
   'yeliz', 'yesim', 'yildiz', 'zehra', 'zeynep', 'zubeyde', 'zuleyha',
   'adrianna', 'christiana', 'georgianna', 'julianna', 'kristianna', 'krystyna', 'lilianna',
-  'marianna', 'rosanna', 'roxanna',
+  'marianna', 'ráchel', 'rosanna', 'roxanna',
 ];
 
 const UNISEX_NAMES: readonly string[] = [
@@ -337,7 +337,7 @@ const UNISEX_NAMES: readonly string[] = [
   'zdena', 'jordan', 'taylor', 'casey', 'morgan', 'riley', 'quinn', 'avery', 'skylar', 'emery',
   'camille', 'dominique', 'claude', 'nicola', 'simone', 'sam', 'charlie', 'jamie', 'jessie',
   'jules', 'pat', 'chris', 'kris', 'lee', 'noel', 'ariel', 'sacha', 'andrea',
-  'anh', 'minh', 'thanh', 'khanh', 'binh', 'tam', 'ha', 'van', 'chi', 'maris', 'jasmin', 'deniz',
+  'an', 'anh', 'minh', 'thanh', 'khanh', 'binh', 'tam', 'ha', 'van', 'chi', 'maris', 'jasmin', 'deniz',
 ];
 
 /** Collapse consecutive identical letters for spelling-variant fallback (e.g. "marianna" -> "mariana"). */
