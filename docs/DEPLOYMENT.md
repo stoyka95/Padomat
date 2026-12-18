@@ -10,6 +10,7 @@ Praktický průvodce nasazením Pádomatu na vlastní VPS s doménou a HTTPS, 
 2. [VPS bez Dockeru (Node.js 22 + systemd + Nginx)](#2-vps-bez-dockeru-nodejs-22--systemd--nginx)
 3. [Supabase (Edge Function + PostgreSQL)](#3-supabase-edge-function--postgresql)
 4. [Další platformy (Coolify, Railway, Fly.io, Cloudflare Workers)](#4-další-platformy-kam-pádomat-patří)
+   - [Vercel](#vercel)
 5. [Napojení do automatizací a CRM (Make.com, n8n, Zapier, CRM)](#5-napojení-do-automatizací-a-crm)
 6. [Cachování, výkon a úspora nákladů](#6-cachování-výkon-a-úspora-nákladů)
 7. [Jak Pádomat používat nejlépe (Best Practices)](#7-jak-pádomat-používat-nejlépe)
@@ -225,6 +226,20 @@ supabase functions deploy padomat --no-verify-jwt
 | **Cloudflare Workers** | Extrémně nízká latence po celém světě, bez serveru | Použijte přímo `createApp` z `@padomat/server` + `PadomatEngine` z `@padomat/core` (0 Node závislostí, čisté webové standardy). |
 | **Vlastní Node / Next.js / NestJS backend** | Nulová síťová latence (< 1 ms) | Importujte přímo `import { decline } from '@padomat/core'` — nepotřebujete ani samostatný HTTP server. |
 | **100 % offline firemní intranet + Ollama** | Žádná data neopouštějí firemní síť (striktní GDPR) | Spusťte lokálně Ollama (`qwen2.5:7b`) a nastavte `PADOMAT_LLM_PROVIDER=openai-compatible` + `PADOMAT_LLM_BASE_URL=http://127.0.0.1:11434/v1`. |
+
+### Vercel
+
+Repozitář obsahuje `api/index.ts` (serverless funkce) a `vercel.json`. Propojte repozitář s projektem na Vercelu, framework nechte na „Other“ a nastavte proměnné prostředí:
+
+| Proměnná | Hodnota |
+|---|---|
+| `AUTH_MODE` | `static-key` |
+| `PADOMAT_API_KEY` | silný náhodný klíč (`openssl rand -hex 24`), určený pro volající API |
+| `PADOMAT_PUBLIC_PLAYGROUND` | `true` = hřiště na webu funguje bez klíče (jen pravidla a slovník, bez LLM, s limity). Výchozí je vypnuto. |
+| `PADOMAT_PLAYGROUND_RATE_LIMIT` | volitelně, požadavků za minutu na klienta (výchozí 120) |
+| `PADOMAT_LLM_PROVIDER`, `PADOMAT_LLM_MODEL`, `PADOMAT_LLM_API_KEY` | volitelný LLM. Při zvoleném poskytovateli bez klíče funkce při startu spadne (`FUNCTION_INVOCATION_FAILED`). |
+
+Úložiště je na Vercelu jen v paměti a po studeném startu se předvyplní ze `data/names/seed-cs.jsonl`. Naučená jména se tedy neuchovají. Pro trvalé úložiště předejte Postgres přes `pg` v `createSupabaseHandler`.
 
 ---
 
