@@ -1,73 +1,81 @@
-# ▪ pádomat
+# pádomat
 
-**Otevřený motor, CLI a HTTP API pro automatické skloňování českých i cizích osobních jmen.**  
-*Open-source Czech name declension engine, vocative generator (5th case salutation), CLI, and REST API — local-first, MIT licensed.*
+**Skloňuje česká i cizí jména do všech sedmi pádů. Hlavně do pátého, abyste mohli napsat „Dobrý den, pane Dvořáku“.**
+
+Web, HTTP API, příkazová řádka a knihovna pro TypeScript. Běží u vás, bez účtu a bez poplatků.
+
+*Open-source Czech name declension: vocative salutations and all 7 cases. Web app, REST API, CLI and TypeScript library. Local-first, MIT licensed.*
 
 [![CI](https://github.com/stoyka95/Padomat/actions/workflows/ci.yml/badge.svg)](https://github.com/stoyka95/Padomat/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/licence-MIT-0F0F10.svg?style=flat-square)](LICENSE)
-[![Node.js](https://img.shields.io/badge/node-%E2%89%A522.5-0F0F10.svg?style=flat-square)](#instalace)
-[![TypeScript](https://img.shields.io/badge/TypeScript-strict-FF5A1F.svg?style=flat-square)](tsconfig.base.json)
-[![Local-first](https://img.shields.io/badge/provoz-lok%C3%A1ln%C4%9B%20%C2%B7%20bez%20%C3%BA%C4%8Dtu-1F9D55.svg?style=flat-square)](#rychlý-start)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-1B0F3B.svg?style=flat-square)](LICENSE)
+[![Node.js 22.13 nebo novější](https://img.shields.io/badge/node-%E2%89%A522.13-1B0F3B.svg?style=flat-square)](#rychlý-start)
 
-[Dokumentace API](docs/API.md) · [Nasazení & cachování](docs/DEPLOYMENT.md) · [Architektura (`TECH.md`)](TECH.md) · [Design (`DESIGN.md`)](DESIGN.md) · [Přispívání](CONTRIBUTING.md)
+### [Vyzkoušet na padomat.vercel.app](https://padomat.vercel.app)
 
-![Ukázka terminálu Pádomat](docs/terminal-demo.svg)
+[![Úvodní obrazovka Pádomatu: obří nápis Tomáši Dvořáku, pod ním pole pro jméno a sedm barevných tlačítek pro sedm pádů](docs/images/web.png)](https://padomat.vercel.app)
 
-```bash
-$ padomat "Tomáš Dvořák" --pad 5
-pane Dvořáku
-```
-
----
+**Obsah:** [Co umí](#co-pádomat-umí), [Rychlý start](#rychlý-start), [Použití](#použití), [Nasazení](#nasazení), [Kvalita a limity](#kvalita-a-limity), [Jazykový model](#volitelný-jazykový-model), [Vývoj](#vývoj-a-testy)
 
 ## Co Pádomat umí
 
 | Funkce | Ukázka |
 |---|---|
-| **5. pád (vokativ) pro oslovení** | `Tomáš Dvořák` → `pane Dvořáku` · `Jana Nováková` → `paní Nováková` |
-| **Všech 7 českých pádů** | nominativ, genitiv, dativ, akuzativ, vokativ, lokál, instrumentál |
-| **Česká i zahraniční jména** | pravidlový motor bez limitu jmen + vestavěný slovník 1 400+ českých, ukrajinských, slovenských, polských, maďarských, vietnamských, balkánských, rumunských, severských, německých, anglických aj. křestních jmen; nepřechýlená ženská příjmení (`paní Garcia`, `paní Svoboda`) |
-| **Akademické a vojenské tituly** | `Ing. Pavel Beneš` → `pane inženýre` / `pane inženýre Beneši` / `pane Ing. Beneši` |
-| **Rozpoznání firem místo osob** | `Beta Trade, s.r.o.` → `Vážení` (mimo 5. pád chybový kód `8`) |
+| **Oslovení v 5. pádu** | `Tomáš Dvořák` → `pane Dvořáku`<br>`Jana Nováková` → `paní Nováková` |
+| **Všech 7 pádů** | `Tomáš Dvořák`, `Tomáše Dvořáka`, `Tomášovi Dvořákovi`, … |
+| **Česká i cizí jména** | `Mykola Kovalenko` → `pane Kovalenko`<br>`Elena Garcia` → `paní Garcia` |
+| **Tituly** | `Ing. Pavel Beneš` → `pane inženýre`, `pane inženýre Beneši` nebo `pane Ing. Beneši` |
+| **Firmy místo osob** | `Beta Trade, s.r.o.` → `Vážení` |
 | **Přivlastňovací tvary** | `Tomáš Dvořák` → `Dvořákův`, `Dvořákova`, `Dvořákovy` |
-| **Přesnost před pokrytím** | při nejistém rodu nebo tvaru vrací bezpečné neutrální oslovení („Dobrý den“), nikdy vymyšlený tvar |
-| **Kompatibilní Legacy API + API v1** | `GET /api` (kompatibilní rozhraní pro přepnutí stávajících integrací) i moderní `POST /v1/decline` |
-| **Webové Hřiště** | na `http://127.0.0.1:8787`: jméno ve všech pádech, celý seznam najednou, hotové ukázky pro Google Tabulky, Make a Zapier |
-| **CSV z Excelu a CRM** | nahrajete tabulku, stáhnete ji s doplněným oslovením a sloupcem `ke kontrole` |
-| **Kontrola nejistých jmen** | na `/kontrola` potvrdíte, opravíte nebo zamítnete tvary, které navrhl LLM |
+| **Radši nic než chyba** | `Alex` → `Dobrý den`, protože není jasné, zda jde o muže, nebo ženu |
 
----
+Rod pozná podle více než 2 500 křestních jmen (českých, slovenských, ukrajinských, polských, vietnamských a dalších) a podle tvaru příjmení. Když rod znáte, pošlete ho a výsledek bude jistější.
+
+### Celý seznam najednou
+
+Na webu vložíte jména pod sebe, nebo nahrajete CSV z Excelu či CRM (UTF-8 i windows-1250). Soubor stáhnete zpět s doplněným oslovením, rodem a sloupcem `ke kontrole`. Soubor zůstává v prohlížeči, na server jdou jen jména.
+
+![Seznam pěti jmen, vedle něj hotová oslovení a pod nimi jméno Tomáš Dvořák ve všech sedmi pádech](docs/images/seznam.png)
 
 ## Rychlý start
 
-### 1. Spuštění ze zdrojového kódu (Node.js ≥ 22.5)
+### 1. Na vlastním počítači
+
+Potřebujete [Node.js](https://nodejs.org) 22.13 nebo novější.
 
 ```bash
 git clone https://github.com/stoyka95/Padomat.git
 cd Padomat
 npm install
 npm run build
+npm link -w @padomat/cli       # zpřístupní příkaz padomat
 
-# Naimportujte ověřený seed slovník (volitelné, doporučené)
-node packages/cli/dist/index.js import data/names/seed-cs.jsonl
-
-# Spusťte lokální server + webové Hřiště na http://127.0.0.1:8787
-node packages/cli/dist/index.js serve
+padomat import data/names      # načte slovník (doporučeno)
+padomat serve                  # web a API na http://127.0.0.1:8787
 ```
 
-### 2. Docker
+Nechcete-li nic instalovat globálně, vynechte `npm link` a místo `padomat` pište `node packages/cli/dist/index.js`.
+
+### 2. V Dockeru
 
 ```bash
 docker build -t padomat .
-docker run --rm -p 8787:8787 \
-  -e AUTH_MODE=static-key \
+docker run -d --name padomat -p 127.0.0.1:8787:8787 \
+  -v padomat_data:/data \
   -e PADOMAT_API_KEY=zmente-za-silny-klic \
   padomat
+
+docker exec padomat node packages/cli/dist/index.js import data/names
 ```
 
-### 3. Knihovna v TypeScriptu / JavaScriptu
+V Dockeru je klíč povinný. Zadejte ho na webu do pole **Klíč k API**, v API ho posílejte v hlavičce `Authorization: Bearer <klíč>`.
 
-Jádro `@padomat/core` nemá žádné runtime závislosti ani `node:*` importy — běží v Node.js, Deno, Bunu, Cloudflare Workers i Supabase Edge Functions.
+### 3. Jako knihovna
+
+Balíčky zatím nejsou na npm. Do svého projektu je přidáte ze staženého a sestaveného repozitáře:
+
+```bash
+npm install ../Padomat/packages/core
+```
 
 ```ts
 import { decline } from '@padomat/core';
@@ -77,106 +85,150 @@ console.log(res.output);     // "pane inženýre"
 console.log(res.confidence); // 0.96
 ```
 
----
+`@padomat/core` nemá žádné závislosti a používá jen webové standardy, takže není vázaný na Node.js.
 
 ## Použití
 
-### CLI
+### Příkazová řádka
 
-```bash
-# 5. pád (výchozí)
-node packages/cli/dist/index.js "Tomáš Dvořák" --pad 5
-# pane Dvořáku
+```console
+$ padomat "Tomáš Dvořák"
+pane Dvořáku
 
-# Všech 7 pádů
-node packages/cli/dist/index.js "Jana Nováková" --all
+$ padomat "Alex Novák" --pohlavi m
+pane Nováku
 
-# Explicitní určení rodu u obourodých / cizích jmen
-node packages/cli/dist/index.js "Alex Novák" --pohlavi m
-# pane Nováku
+$ padomat "Ing. Pavel Beneš" --titul yes
+pane inženýre Beneši
 
-# Správa lokálního slovníku a cache
-node packages/cli/dist/index.js import data/names/seed-cs.jsonl
-node packages/cli/dist/index.js review
-node packages/cli/dist/index.js clear-cache
+$ padomat "Jana Nováková" --all
+  1  nominativ     Jana Nováková
+  2  genitiv       Jany Novákové
+  3  dativ         Janě Novákové
+  4  akuzativ      Janu Novákovou
+> 5  vokativ       Jano Nováková
+  6  lokál         Janě Novákové
+  7  instrumentál  Janou Novákovou
 ```
+
+Node.js 22 vypíše navíc upozornění `ExperimentalWarning: SQLite`. Je neškodné.
+
+Další příkazy (`review`, `import`, `export`, `warmup`, `clear-cache`) popisuje [přehled CLI](docs/API.md#přehled-příkazů-cli), všechny volby vypíše `padomat --help`.
 
 ### HTTP API
 
-Kompletní specifikace všech parametrů, chybových kódů a ukázek (curl, PowerShell, JS, Python, Make.com, Google Apps Script) je v **[docs/API.md](docs/API.md)**.
-
 ```bash
-# Nové API v1 (doporučeno)
 curl -X POST "http://127.0.0.1:8787/v1/decline" \
   -H "content-type: application/json" \
-  -d '{"names":[{"name":"Ing. Pavel Beneš"},{"name":"Mykola Kovalenko","gender":"m"}],"case":5}'
-
-# Legacy kompatibilní endpoint GET /api
-curl -G "http://127.0.0.1:8787/api" \
-  --data-urlencode "pad=5" \
-  --data-urlencode "format=json" \
-  --data-urlencode "jmeno=Tomáš Dvořák|Jana Nováková"
+  -d '{"names":[{"name":"Tomáš Dvořák"},{"name":"Mykola Kovalenko","gender":"m"}],"case":5}'
 ```
 
----
+Ke každému jménu dostanete oslovení (`output`), rod, jistotu od 0 do 1 a příznak `needs_review`. Najednou pošlete až 500 jmen.
 
-## Architektura (monorepo)
-
-```text
-packages/
-  core/             čistý TypeScript motor (parse, rules, validate, pipeline, MemoryNameStore)
-  llm/              fetch-only adaptéry (Gemini, Anthropic, OpenAI, OpenAI-compatible / Ollama)
-  store-sqlite/     výchozí lokální úložiště nad vestavěným node:sqlite
-  store-postgres/   úložiště pro PostgreSQL / Supabase
-  server/           Hono HTTP server (/, /api, /v1/decline, /healthz)
-  cli/              padomat (skloňování, serve, review, import, export, warmup, clear-cache)
-  edge-supabase/    obal pro Supabase Edge Functions
-data/               ověřený seed slovník (JSONL)
-docs/               dokumentace API a ukázky
-tests/compat/       testy kompatibility legacy i v1 rozhraní
-```
-
----
-
-## Kvalita a limity (upřímně)
-
-- **Bez LLM** pracuje Pádomat výhradně nad lokálním slovníkem a českými pravidly. Žádná jména neopouštějí váš počítač.
-- **Běžná česká i zahraniční jména** mají vysokou přesnost. U vzácných, zkomolených nebo obourodých jmen bez kontextu (např. samotné *Alex*) vrátí Pádomat nízkou jistotu a bezpečné neutrální oslovení („Dobrý den“), dokud rod neupřesníte parametrem `pohlavi` / `gender`.
-- **Jak kvalitu zvýšit:** doplňte vlastní ověřené tvary přes `padomat import` / `padomat review`, nebo zapněte volitelný LLM fallback.
-
----
-
-## Volitelný LLM fallback
-
-Ve výchozím nastavení je LLM vypnutý (`PADOMAT_LLM_PROVIDER=none`). Podporovaní poskytovatelé: `gemini`, `anthropic`, `openai`, `openrouter` a `openai-compatible` (např. lokální **Ollama**, LM Studio nebo vLLM).
+Přecházíte ze služby sklonovani-jmen.cz? Starší `GET /api` má stejné parametry, stačí změnit adresu a klíč:
 
 ```bash
-# OpenRouter (jeden klíč pro stovky modelů)
+curl -G "http://127.0.0.1:8787/api" \
+  --data-urlencode "pad=5" \
+  --data-urlencode "jmeno=Tomáš Dvořák|Jana Nováková"
+# pane Dvořáku|paní Nováková
+```
+
+### Google Tabulky, Make, Zapier a další
+
+Hotové ukázky ke zkopírování jsou na webu v části **Napojte ho, kam potřebujete** a v dokumentaci:
+[Google Tabulky](docs/API.md#google-tabulky-apps-script), [Make](docs/API.md#makecom), [Zapier](docs/API.md#zapier), [JavaScript](docs/API.md#typescript--javascript-fetch), [Python](docs/API.md#python-requests), [PowerShell](docs/API.md#windows-powershell).
+
+### Kontrola nejistých jmen
+
+Na adrese `/kontrola` potvrdíte, opravíte nebo zamítnete tvary, kterými si Pádomat není jistý. Potvrzený tvar má od té chvíle přednost před pravidly i modelem. Stránka funguje u `padomat serve` a na Vercelu s připojenou databází. V terminálu stejnou frontu projde `padomat review`.
+
+![Stránka Kontrola nejistých jmen: jméno Dang se sedmi upravitelnými tvary a tlačítky Potvrdit tvary a Zamítnout](docs/images/kontrola.png)
+
+## Nasazení
+
+| Kam | Návod |
+|---|---|
+| Vercel | [Proměnné, veřejné hřiště bez klíče a trvalá databáze](docs/DEPLOYMENT.md#vercel) |
+| Vlastní server s doménou a HTTPS | [Docker a Caddy](docs/DEPLOYMENT.md#1-vps--vlastní-doména--automatické-https-docker--caddy) |
+| Vlastní server bez Dockeru | [Node.js, systemd a Nginx](docs/DEPLOYMENT.md#2-vps-bez-dockeru-nodejs-22--systemd--nginx) |
+| Supabase | [Edge Function a Postgres](docs/DEPLOYMENT.md#3-supabase-edge-function--postgresql) |
+
+Server vystavený do sítě musí mít `AUTH_MODE=static-key` a vlastní `PADOMAT_API_KEY`. Bez klíče se spustí jen na `127.0.0.1`. Všechna nastavení jsou v [.env.example](.env.example).
+
+## Kvalita a limity
+
+Jméno prochází čtyřmi kroky a zastaví se tam, kde je odpověď jistá:
+
+1. **Slovník.** Přes 300 ověřených záznamů se všemi sedmi tvary a vaše vlastní potvrzené tvary.
+2. **Pravidla.** Jméno, které ve slovníku není, skloní podle pravidel češtiny.
+3. **Jazykový model.** Jen pokud ho zapnete.
+4. **Dobrý den.** Když jistota nestačí, vrátí neutrální oslovení místo vymyšleného tvaru.
+
+Na co si dát pozor:
+
+- U obourodých jmen (*Alex*, *Nikola*, *Saša*) pošlete rod, jinak dostanete neutrální oslovení.
+- Vzácná a cizí příjmení mohou mít špatný tvar i s vysokou jistotou. Důležité rozesílky si projděte.
+- Míru přesnosti v procentech zatím neuvádíme, protože nemáme veřejnou testovací sadu, na které by si ji každý mohl ověřit.
+
+Našli jste špatný tvar? [Založte issue](https://github.com/stoyka95/Padomat/issues) nebo ho doplňte do slovníku podle [CONTRIBUTING.md](CONTRIBUTING.md). Neposílejte jména skutečných zákazníků.
+
+### Soukromí
+
+Bez zapnutého modelu nejde žádné jméno mimo váš server. Do databáze se ukládají jen jednotlivá křestní jména a příjmení, nikdy celé jméno ani kontakt.
+
+## Volitelný jazykový model
+
+Ve výchozím stavu je vypnutý. Zeptá se jen na jména, na která nestačí slovník ani pravidla.
+
+```bash
+# OpenRouter
 export PADOMAT_LLM_PROVIDER=openrouter
-export PADOMAT_LLM_MODEL=google/gemini-2.0-flash-001
+export PADOMAT_LLM_MODEL=google/gemini-3.6-flash
 export PADOMAT_LLM_API_KEY=sk-or-v1-...
 
-# Nebo lokální Ollama (100 % offline)
+# nebo model na vlastním počítači přes Ollamu
 export PADOMAT_LLM_PROVIDER=openai-compatible
 export PADOMAT_LLM_BASE_URL=http://127.0.0.1:11434/v1
 export PADOMAT_LLM_MODEL=qwen2.5:7b
 ```
 
-Každý výstup z LLM prochází automatickou validací tvarů a ukládá se ve stavu `review`, dokud ho ručně neschválíte.
+Podporované hodnoty: `gemini`, `anthropic`, `openai`, `openrouter` a `openai-compatible` (Ollama, LM Studio, vLLM). Modely časem končí, aktuální názvy najdete u svého poskytovatele.
 
----
+`PADOMAT_LLM_API_KEY` je klíč k modelu. `PADOMAT_API_KEY` je klíč k vašemu Pádomatu. Nezaměňte je.
 
-## Vývoj a testy
+Každá odpověď modelu projde kontrolou tvarů a čeká na vaše potvrzení na `/kontrola`.
+
+## Jak je projekt složený
+
+```text
+packages/
+  core/             parsování, pravidla, slovník jmen, pipeline (bez závislostí)
+  llm/              napojení na jazykové modely
+  store-sqlite/     lokální databáze (výchozí pro CLI a server)
+  store-postgres/   Postgres, Neon, Supabase
+  server/           web, API a stránka /kontrola
+  cli/              příkaz padomat
+  edge-supabase/    obal pro serverless, používá ho i Vercel
+api/                vstupní bod pro Vercel
+data/names/         slovník (JSONL)
+docs/               dokumentace a obrázky
+tests/              kompatibilita a integrační testy
+```
+
+[Dokumentace API](docs/API.md), [Nasazení a cachování](docs/DEPLOYMENT.md), [Architektura](TECH.md), [Vzhled](DESIGN.md), [Jak přispět](CONTRIBUTING.md)
+
+## Vývoj a testy
 
 ```bash
-npm run lint        # ESLint vč. kontroly čistoty @padomat/core
-npm run typecheck   # TypeScript strict
-npm run data:check  # Validace seed slovníku (data/names/*.jsonl)
-npm test            # Jednotkové, integrační a kontraktní testy úložišť
-npm run test:compat # Testy kompatibility GET /api a POST /v1/decline
-npm run build       # Sestavení všech 7 balíčků
+npm run lint         # ESLint a kontrola čistoty @padomat/core
+npm run typecheck    # TypeScript strict
+npm run data:check   # kontrola slovníku
+npm test             # všechny testy včetně úložišť
+npm run test:compat  # jen kompatibilita GET /api a POST /v1/decline
+npm run build        # sestavení všech balíčků
 ```
 
 ## Licence
 
-MIT — viz [LICENSE](LICENSE).
+MIT, viz [LICENSE](LICENSE). Písma Titan One a DM Sans na webu mají licenci [OFL 1.1](https://openfontlicense.org).

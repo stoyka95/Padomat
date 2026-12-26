@@ -67,10 +67,13 @@ Obě písma jsou součástí balíčku `server` (OFL), stránka nic nestahuje z 
 ## Stránky a plochy
 
 ### 1. README (první dojem na GitHubu)
-- Slovní značka, jednovětý popis, řádek štítků (licence, verze, `bez účtu`, `lokálně`).
-- Ukázka terminálu hned nahoře: `padomat "Tomáš Dvořák" --pad 5` a výstup `pane Dvořáku`.
-- Sekce: Instalace (3 způsoby), Použití (CLI, server, knihovna), Kvalita a limity (upřímně), Konfigurace LLM, Slovník a příspěvky, Licence.
-- Krátký záznam terminálu (SVG nebo asciinema), ne GIF s efekty.
+
+- Název, jedna věta, co to dělá, odkaz na živý web a skutečný snímek úvodu.
+- Nejvýš tři štítky (testy, licence, verze Node.js).
+- Sekce: Co umí, Rychlý start (tři způsoby), Použití, Nasazení, Kvalita a limity, Jazykový model, Vývoj, Licence.
+- Snímky jsou v `docs/images/`, pořizují se ze skutečné aplikace s ukázkovými jmény, na šířku 1280 px ve dvojnásobném rozlišení. Po změně vzhledu se pořídí znovu.
+- Výstup terminálu je text v bloku kódu, ne obrázek. Dá se zkopírovat a přečte ho i čtečka.
+- `docs/images/social-preview.png` (1280 × 640) je náhled odkazu na GitHubu. Nahrává se ručně v nastavení repozitáře.
 
 ### 2. Veřejný web
 
