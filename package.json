@@ -9,7 +9,7 @@
     "packages/*"
   ],
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "build": "npm run build --workspace=@padomat/core && npm run build --workspace=@padomat/llm && npm run build --workspace=@padomat/store-sqlite && npm run build --workspace=@padomat/store-postgres && npm run build --workspace=@padomat/server && npm run build --workspace=@padomat/cli && npm run build --workspace=@padomat/edge-supabase",

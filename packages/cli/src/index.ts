@@ -57,7 +57,7 @@ Použití:
   padomat "<jméno>" [--pad 5] [--all] [--json]
   padomat serve [--host 127.0.0.1] [--port 8787]
   padomat review [--limit 20]
-  padomat import <soubor.jsonl>
+  padomat import <soubor.jsonl | složka>
   padomat export [--status verified]
   padomat warmup <soubor.txt>
   padomat clear-cache
