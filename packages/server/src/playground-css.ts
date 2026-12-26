@@ -16,8 +16,7 @@ export const PLAYGROUND_CSS = String.raw`
     .giant-line { display: block; white-space: nowrap; min-height: 1.02em; }
     .giant b { display: inline-block; font-weight: 400; will-change: transform; }
     .try-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 28px; margin-bottom: 16px; }
-    .stage-note { flex: 1 1 300px; min-height: 1.55em; font-weight: 600; }
-    .stage-note:not(:empty) { padding-bottom: 8px; }
+    .stage-note { flex: 1 1 300px; min-height: calc(1.55em + 8px); padding-bottom: 8px; font-weight: 600; }
 
     .cases { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
     .case-btn { display: grid; align-content: center; justify-items: start; min-height: 72px; padding: 8px 16px; border: 3px solid var(--plum); border-radius: 20px; background: var(--case); color: var(--plum); text-align: left; transition: transform 140ms ease-out; }

@@ -67,10 +67,16 @@ export const PLAYGROUND_JS = String.raw`
     let heroTimer = null;
     let heroAbort = null;
 
+    // The name falls only once the person has stopped typing, never between two keystrokes
+    const TYPING_PAUSE_MS = 1100;
+    const heroName = () => heroInput.value.trim().replace(/\s+/g, ' ');
+    let heroShown = '';
+
     async function declineHero() {
-      const name = heroInput.value.trim().replace(/\s+/g, ' ');
+      clearTimeout(heroTimer);
+      const name = heroName();
       if (heroAbort) heroAbort.abort();
-      if (!name) return;
+      if (!name || name === heroShown) return;
       const abort = heroAbort = new AbortController();
       try {
         const { res, data } = await requestDecline({
@@ -94,6 +100,7 @@ export const PLAYGROUND_JS = String.raw`
           heroForms = item.cases;
           heroNote.textContent = GENDER_LABELS[item.gender] + ', ' + SOURCE_LABELS[item.source] + ', jistota ' + Math.round(item.confidence * 100) + '\u00a0%';
         }
+        heroShown = name;
         showForm(heroForms, currentCase, currentCase);
       } catch (err) {
         if (err.name !== 'AbortError') heroNote.textContent = 'Server neodpovídá. Zkontrolujte připojení.';
@@ -101,11 +108,17 @@ export const PLAYGROUND_JS = String.raw`
     }
     heroInput.addEventListener('input', () => {
       clearTimeout(heroTimer);
-      heroTimer = setTimeout(declineHero, 420);
+      // An answer to the unfinished name must not start the animation either
+      if (heroAbort) heroAbort.abort();
+      if (heroName() !== heroShown) heroNote.textContent = '';
+      heroTimer = setTimeout(declineHero, TYPING_PAUSE_MS);
     });
+    heroInput.addEventListener('focus', () => holdStage(true));
+    heroInput.addEventListener('blur', () => { holdStage(false); declineHero(); });
     $('heroForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      clearTimeout(heroTimer);
+      // Enter first shows the name just typed, only then it goes through the cases
+      if (heroName() && heroName() !== heroShown) { declineHero(); return; }
       if (currentCase === 7) setCase(1, null);
       else setCase(currentCase + 1, null);
     });

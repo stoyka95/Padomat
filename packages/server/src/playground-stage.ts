@@ -215,6 +215,22 @@ export const STAGE_JS = String.raw`
       return lines.map(([from, to], i) => words.slice(from, i === lines.length - 1 ? undefined : to).join(' '));
     };
 
+    // The on-screen keyboard shrinks the window in some browsers: keep the stage and the name as they were
+    let fullHeight = window.innerHeight;
+    let fullWidth = window.innerWidth;
+    let held = false;
+    function holdStage(on) {
+      held = on;
+      stage.style.minHeight = on ? stage.offsetHeight + 'px' : '';
+    }
+    function viewHeight() {
+      if (!held || window.innerWidth !== fullWidth) {
+        fullHeight = window.innerHeight;
+        fullWidth = window.innerWidth;
+      }
+      return fullHeight;
+    }
+
     /** One size for all seven forms, so the stem does not move when the ending changes. */
     function fitGiant() {
       if (!shown.forms) return;
@@ -231,7 +247,7 @@ export const STAGE_JS = String.raw`
         const css = getComputedStyle(el);
         if (css.position !== 'absolute') rest += (el === giant ? 0 : el.offsetHeight) + parseFloat(css.marginTop) + parseFloat(css.marginBottom);
       }
-      const byHeight = Math.max(64, (window.innerHeight - rest) / shown.lines.length / 1.03);
+      const byHeight = Math.max(64, (viewHeight() - rest) / shown.lines.length / 1.03);
       giant.style.fontSize = Math.max(26, Math.min(byWidth, byHeight, 300)).toFixed(1) + 'px';
     }
 

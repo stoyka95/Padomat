@@ -95,6 +95,7 @@ Levé menu (mono, číslované sekce), uprostřed text a tabulky parametrů, vpr
 ## Pohyb
 
 - **Koncovky:** nové písmeno dopadne za 620 ms s jedním odskokem, další o 45 ms později. Staré padá podle jednoduché fyziky.
+- **Psaní jména:** animace počká 1,1 s po posledním znaku, nebo na Enter či opuštění pole. Mezi znaky se nehýbe nic.
 - **Barva:** rozlije se kruhem od stisknutého tlačítka, 700 ms.
 - **Karty postupu:** ukázková jména dopadnou jednou, když karta přijde na obrazovku.
 - **Ovládání:** 140 ms, jen barva a malý posun.
