@@ -508,8 +508,33 @@ function declineMale(raw: string, kind: TokenKind): RuleResult {
   };
 }
 
+/** Unstressed particles that never decline on their own (al-Masri, Ben-Ari). */
+const HYPHEN_PARTICLES = new Set(['al', 'el', 'ben', 'bin', 'ibn', 'abu', 'de', 'di', 'da', 'la', 'le', 'van', 'von', 'saint', 'st']);
+
+/**
+ * Hyphenated tokens. Both parts of a double surname decline (Novák-Dvořák -> Nováku-Dvořáku).
+ * Hyphenated first names differ by origin (Anna-Marie vs. Jean-Pierre), so their confidence stays below the threshold.
+ */
+function declineHyphenated(token: string, kind: TokenKind, gender: Gender): RuleResult {
+  const parts = token.split('-');
+  const results = parts.map((part, i) =>
+    i < parts.length - 1 && (kind === 'first' || HYPHEN_PARTICLES.has(part.toLowerCase()))
+      ? { forms: makeUnchangedForms(part), confidence: 1 }
+      : declineTokenByRules(part, kind, gender),
+  );
+  const join = (c: keyof Forms): string => results.map((r) => r.forms[c]).join('-');
+  const confidence = Math.min(...results.map((r) => r.confidence));
+  return {
+    forms: { '1': join('1'), '2': join('2'), '3': join('3'), '4': join('4'), '5': join('5'), '6': join('6'), '7': join('7') },
+    confidence: kind === 'first' ? Math.min(confidence, 0.7) : confidence,
+  };
+}
+
 /** Rule-based declension of a single Czech/foreign name token. */
 export function declineTokenByRules(token: string, kind: TokenKind, gender: Gender): RuleResult {
+  if (gender !== 'fm' && /^[^-]+(?:-[^-]+)+$/.test(token)) {
+    return declineHyphenated(token, kind, gender);
+  }
   if (gender === 'f') {
     return declineFemale(token, kind);
   }

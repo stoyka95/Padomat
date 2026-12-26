@@ -67,6 +67,11 @@ CREATE TABLE IF NOT EXISTS titles (
 );
 
 CREATE INDEX IF NOT EXISTS idx_name_tokens_status ON name_tokens (status, id);
+
+-- Supabase exposes the public schema over its API: without RLS anyone with the anon key could read and
+-- write these tables. The table owner (this store) is not affected.
+ALTER TABLE name_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE titles ENABLE ROW LEVEL SECURITY;
 `;
 
 function createId(): string {
@@ -110,7 +115,10 @@ export class PostgresNameStore implements NameStore {
     await this.db.query(POSTGRES_SCHEMA_SQL);
   }
 
-  async getTokens(keys: TokenKey[]): Promise<Map<string, NameToken>> {
+  async getTokens(
+    keys: TokenKey[],
+    opts?: { includeRejected?: boolean },
+  ): Promise<Map<string, NameToken>> {
     const result = new Map<string, NameToken>();
     if (keys.length === 0) return result;
 
@@ -120,7 +128,7 @@ export class PostgresNameStore implements NameStore {
         `SELECT id, token_norm, kind, gender, forms, possessive, source, confidence, status,
                 llm_provider, llm_model, created_at, updated_at
          FROM name_tokens
-         WHERE token_norm = $1 AND kind = $2 AND gender = $3 AND status != 'rejected'`,
+         WHERE token_norm = $1 AND kind = $2 AND gender = $3${opts?.includeRejected ? '' : " AND status != 'rejected'"}`,
         [norm, k.kind, k.gender],
       );
       const row = rows[0];
@@ -145,7 +153,7 @@ export class PostgresNameStore implements NameStore {
 
     const row = existing.rows[0];
     if (row) {
-      if (row.status === 'verified' && input.status !== 'verified') {
+      if ((row.status === 'verified' || row.status === 'rejected') && input.status !== 'verified') {
         return { added: false };
       }
       await this.db.query(
@@ -158,7 +166,7 @@ export class PostgresNameStore implements NameStore {
              llm_provider = COALESCE($6, llm_provider),
              llm_model = COALESCE($7, llm_model),
              updated_at = $8::timestamptz
-         WHERE id = $9`,
+         WHERE id = $9 AND (status NOT IN ('verified', 'rejected') OR $10 = 'verified')`,
         [
           JSON.stringify(input.forms),
           input.possessive ? JSON.stringify(input.possessive) : null,
@@ -169,6 +177,7 @@ export class PostgresNameStore implements NameStore {
           input.llmModel ?? null,
           now,
           row.id,
+          input.status ?? 'auto',
         ],
       );
       return { added: false };
@@ -179,7 +188,17 @@ export class PostgresNameStore implements NameStore {
       `INSERT INTO name_tokens
        (id, token_norm, kind, gender, forms, possessive, source, confidence, status,
         llm_provider, llm_model, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $11, $12::timestamptz, $13::timestamptz)`,
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $11, $12::timestamptz, $13::timestamptz)
+       ON CONFLICT (token_norm, kind, gender) DO UPDATE
+       SET forms = EXCLUDED.forms,
+           possessive = COALESCE(EXCLUDED.possessive, name_tokens.possessive),
+           source = EXCLUDED.source,
+           confidence = EXCLUDED.confidence,
+           status = EXCLUDED.status,
+           llm_provider = COALESCE(EXCLUDED.llm_provider, name_tokens.llm_provider),
+           llm_model = COALESCE(EXCLUDED.llm_model, name_tokens.llm_model),
+           updated_at = EXCLUDED.updated_at
+       WHERE name_tokens.status NOT IN ('verified', 'rejected') OR EXCLUDED.status = 'verified'`,
       [
         id,
         norm,

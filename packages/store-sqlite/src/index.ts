@@ -90,7 +90,10 @@ export class SqliteNameStore implements NameStore {
     this.db.exec(SCHEMA_SQL);
   }
 
-  async getTokens(keys: TokenKey[]): Promise<Map<string, NameToken>> {
+  async getTokens(
+    keys: TokenKey[],
+    opts?: { includeRejected?: boolean },
+  ): Promise<Map<string, NameToken>> {
     const result = new Map<string, NameToken>();
     if (keys.length === 0) return result;
 
@@ -98,7 +101,7 @@ export class SqliteNameStore implements NameStore {
       `SELECT id, token_norm, kind, gender, forms, possessive, source, confidence, status,
               llm_provider, llm_model, created_at, updated_at
        FROM name_tokens
-       WHERE token_norm = ? AND kind = ? AND gender = ? AND status != 'rejected'`,
+       WHERE token_norm = ? AND kind = ? AND gender = ?${opts?.includeRejected ? '' : " AND status != 'rejected'"}`,
     );
 
     for (const k of keys) {
@@ -120,7 +123,7 @@ export class SqliteNameStore implements NameStore {
       .get(norm, input.kind, input.gender) as { id: string; status: TokenStatus } | undefined;
 
     if (existing) {
-      if (existing.status === 'verified' && input.status !== 'verified') {
+      if ((existing.status === 'verified' || existing.status === 'rejected') && input.status !== 'verified') {
         return { added: false };
       }
       this.db

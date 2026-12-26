@@ -86,6 +86,56 @@ export function runNameStoreContractTests(
       }
     });
 
+    it('never revives rejected tokens with auto/review entries, only with verified ones', async () => {
+      const { store, cleanup } = await createStore();
+      try {
+        const token: NameTokenInput = {
+          id: 'rej-1',
+          tokenNorm: 'dvořák',
+          kind: 'last',
+          gender: 'm',
+          forms: DVORAK_FORMS,
+          source: 'rules',
+          confidence: 0.9,
+          status: 'review',
+        };
+        const key = { tokenNorm: 'dvořák', kind: 'last' as const, gender: 'm' as const };
+        await store.putToken(token);
+        await store.setStatus('rej-1', 'rejected');
+
+        await store.putToken({ ...token, id: undefined, status: 'auto' });
+        await store.putToken({ ...token, id: undefined, status: 'review' });
+        expect((await store.getTokens([key])).size).toBe(0);
+        const rejected = await store.getTokens([key], { includeRejected: true });
+        expect(rejected.get(tokenKeyString(key))?.status).toBe('rejected');
+
+        await store.putToken({ ...token, id: undefined, source: 'manual', status: 'verified' });
+        expect((await store.getTokens([key])).get(tokenKeyString(key))?.status).toBe('verified');
+      } finally {
+        await cleanup?.();
+      }
+    });
+
+    it('survives concurrent writes of the same token', async () => {
+      const { store, cleanup } = await createStore();
+      try {
+        const token: NameTokenInput = {
+          tokenNorm: 'beneš',
+          kind: 'last',
+          gender: 'm',
+          forms: BENES_FORMS,
+          source: 'rules',
+          confidence: 0.9,
+          status: 'auto',
+        };
+        await Promise.all(Array.from({ length: 5 }, () => store.putToken(token)));
+        const key = { tokenNorm: 'beneš', kind: 'last' as const, gender: 'm' as const };
+        expect((await store.getTokens([key])).size).toBe(1);
+      } finally {
+        await cleanup?.();
+      }
+    });
+
     it('lists review items with pagination and updates status/forms', async () => {
       const { store, cleanup } = await createStore();
       try {
