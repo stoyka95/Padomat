@@ -11,6 +11,25 @@ export interface SupabaseEdgeConfig {
   /** Store for the public playground engine (default: empty in-memory store). */
   playgroundStore?: NameStore;
   env?: Record<string, string | undefined>;
+  /** Path prefix to strip. Supabase passes the function name in the path, e.g. '/padomat'. */
+  basePath?: string;
+}
+
+/** A wrong LLM setting must not take the whole service down: log it and run on rules + dictionary. */
+function llmFromEnv(env: Record<string, string | undefined>): ReturnType<typeof createLlmFromEnv> {
+  try {
+    return createLlmFromEnv(env);
+  } catch (err) {
+    console.error(`LLM je vypnutý, chybná konfigurace: ${err instanceof Error ? err.message : 'neznámá chyba'}`);
+    return { provider: null, timeoutMs: 8000 };
+  }
+}
+
+function stripBasePath(req: Request, basePath: string): Request {
+  const url = new URL(req.url);
+  if (url.pathname !== basePath && !url.pathname.startsWith(`${basePath}/`)) return req;
+  url.pathname = url.pathname.slice(basePath.length) || '/';
+  return new Request(url, req);
 }
 
 /**
@@ -19,9 +38,9 @@ export interface SupabaseEdgeConfig {
  */
 export function createSupabaseHandler(config: SupabaseEdgeConfig = {}): (req: Request) => Promise<Response> {
   const env = config.env ?? {};
-  const store = config.store ?? (config.pg ? new PostgresNameStore(config.pg) : undefined);
+  const store = config.store ?? (config.pg ? new PostgresNameStore(config.pg) : new MemoryNameStore());
   const { provider, timeoutMs } =
-    config.llm !== undefined ? { provider: config.llm, timeoutMs: 8000 } : createLlmFromEnv(env);
+    config.llm !== undefined ? { provider: config.llm, timeoutMs: 8000 } : llmFromEnv(env);
 
   const engine = new PadomatEngine({
     store,
@@ -35,11 +54,15 @@ export function createSupabaseHandler(config: SupabaseEdgeConfig = {}): (req: Re
   const playground =
     env.PADOMAT_PUBLIC_PLAYGROUND === 'true'
       ? {
-          engine: new PadomatEngine({ store: config.playgroundStore ?? new MemoryNameStore() }),
+          engine: new PadomatEngine({
+            store: config.playgroundStore ?? new MemoryNameStore(),
+            cacheResults: false, // anonymous input must not grow or influence the store
+          }),
           maxRequestsPerMinute: Number(env.PADOMAT_PLAYGROUND_RATE_LIMIT) || undefined,
         }
       : undefined;
   const app = createApp({ engine, hooks, playground });
 
-  return (req: Request) => Promise.resolve(app.fetch(req));
+  const basePath = config.basePath?.replace(/\/+$/, '');
+  return (req: Request) => Promise.resolve(app.fetch(basePath ? stripBasePath(req, basePath) : req));
 }

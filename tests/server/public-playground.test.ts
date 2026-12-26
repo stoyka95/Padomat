@@ -108,7 +108,7 @@ describe('public playground endpoint (POST /playground/decline)', () => {
     const on = await (await makeApp({ engine: new PadomatEngine() }).request('/')).text();
     expect(off).toContain('const PUBLIC_PLAYGROUND = false;');
     expect(on).toContain('const PUBLIC_PLAYGROUND = true;');
-    expect(on).toContain('/playground/decline');
+    expect(on).toContain('playground/decline');
   });
 });
 

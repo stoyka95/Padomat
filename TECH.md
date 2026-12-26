@@ -68,7 +68,7 @@ Pádomat skloňuje české i cizí osobní jména, hlavně do 5. pádu pro oslov
 ```ts
 // Úložiště jmen. Klíč: (tokenNorm, kind, gender)
 interface NameStore {
-  getTokens(keys: TokenKey[]): Promise<Map<string, NameToken>>;
+  getTokens(keys: TokenKey[], opts?: { includeRejected?: boolean }): Promise<Map<string, NameToken>>;
   putToken(token: NameTokenInput): Promise<void>;
   listReview(opts?: { limit?: number; after?: string }): Promise<NameToken[]>;
   setStatus(id: string, status: TokenStatus, forms?: Forms): Promise<void>;
@@ -207,6 +207,8 @@ Odpověď:
 }
 ```
 
+Volitelné `"all_cases": true` přidá ke každému výsledku pole `cases` se všemi sedmi tvary (`{"1": "…", …, "7": "…"}`) podle stejných `options`.
+
 `source` je `store`, `rules`, `llm` nebo `neutral`. `type` je `person` nebo `company`. V hostované vrstvě odpověď navíc obsahuje `credits_used`.
 
 Další koncové body: `GET /healthz`, v hostované vrstvě `GET /v1/account`.
@@ -245,7 +247,7 @@ Případy s parametrem `pohlavi` u obourodých křestních jmen doplnit až s ov
 Volitelný endpoint pro webové hřiště, který nevyžaduje klíč. Je **ve výchozím stavu vypnutý** a zapíná se jen v obalu `createSupabaseHandler` proměnnou `PADOMAT_PUBLIC_PLAYGROUND=true` (nebo předáním `playground` do `createApp`).
 
 - Tělo a odpověď jsou stejné jako u `POST /v1/decline`.
-- Používá **vlastní engine bez LLM** (jen slovník a pravidla), takže anonymní provoz nikdy nespotřebovává kredit LLM. Vlastní úložiště se na hlavní nesdílí.
+- Používá **vlastní engine bez LLM** (jen slovník a pravidla), takže anonymní provoz nikdy nespotřebovává kredit LLM. Má vlastní úložiště, do kterého nic nezapisuje.
 - Limity: nejvýše 20 jmen na požadavek, nejvýše 100 znaků na jméno, tělo do 16 kB. Překročení vrací `413`.
 - Omezení počtu požadavků na klienta (podle `x-real-ip` / `x-forwarded-for`), výchozí 120 za minutu, nastavitelné `PADOMAT_PLAYGROUND_RATE_LIMIT`. Při překročení `429` s hlavičkou `Retry-After`. Počítá se v paměti jedné instance, v serverless prostředí jde tedy o best effort ochranu, ne o tvrdý limit.
 - `GET /api` a `POST /v1/decline` zůstávají chráněné klíčem. Hřiště bez zadaného klíče volá `/playground/decline`, se zadaným klíčem volá `/v1/decline`.
@@ -362,6 +364,9 @@ Všechny tabulky mají zapnuté RLS bez politik pro `anon`. Funkce používají 
 - **Seed slovník** (`data/names/*.jsonl`): ověřené tvary křestních jmen a příjmení, každý řádek obsahuje základ, rod a 7 tvarů. Zdroje musí mít čistou licenci. Nic z výstupu konkurenčních služeb.
 - **Příspěvky:** pull requesty s novými tvary. Každý nový záznam musí projít `npm run data:check` (validace formátu a pravidel z oddílu 9). Přijímají se jen ověřené tvary.
 - **Lokální učení:** nové tokeny z pravidel nebo LLM vznikají se stavem `auto` (vysoká jistota) nebo `review`. `padomat review` je ukáže ke schválení v terminálu.
+- **Rozhodnutí člověka má přednost:** záznam `verified` ani `rejected` nepřepíše automatický zápis, jen nový záznam `verified`. Pro zamítnutý token vrací pipeline neutrální výsledek.
+- **Nepotvrzený výstup LLM** (`review`) se při dalším dotazu použije z úložiště s `needs_review: true`, LLM se znovu nevolá.
+- **Velikost písmen:** tvary se ukládají v základním tvaru („Dvořák“) a na výstupu se přizpůsobí vstupu.
 - **Import a export:** `padomat import slovnik.jsonl`, `padomat export --status verified` pro sdílení vlastních ověřených tvarů.
 - **Předehřátí:** `padomat warmup soubor.txt` zpracuje seznam jmen a naplní úložiště dopředu. Seznam nepatří do repozitáře.
 
@@ -396,7 +401,7 @@ type LlmResult = {
 | `PADOMAT_LLM_TIMEOUT_MS` | Výchozí 8000 |
 
 **Pravidla**
-- Teplota 0, výstup musí odpovídat JSON schématu. Jeden pokus navíc při nevalidním výstupu, pak `review` a neutrální oslovení.
+- Teplota 0, výstup musí odpovídat JSON schématu, a to včetně rodu a přivlastňovacích tvarů. Jeden pokus navíc při nevalidním výstupu (ne při chybě sítě nebo vypršení limitu), pak `review` a neutrální oslovení.
 - Jedno volání na token (nebo malou dávku), ne na celé jméno.
 - Časový limit a jednoduchý circuit breaker.
 - Do LLM se posílají jen jednotlivé tokeny a nutný kontext (rod, typ), nikdy další údaje.
@@ -446,6 +451,9 @@ Chybně vrácený tvar je horší než neutrální oslovení. Práh `x-min-jisto
 - **Lokální režim:** server poslouchá výchozně jen na `127.0.0.1`. Vystavení do sítě vyžaduje explicitní nastavení a `static-key`.
 - **Hostovaná vrstva:** klíče jen jako hash, rate limit na klíč, limity velikosti vstupu, CORS jen na vlastní domény. Parametr `klic` se v logech maskuje.
 - **Žádná jména v běžných logech.** Ladicí vzorky jsou vypnuté a časově omezené.
+- **Hlavičky:** odpovědi se jmény mají `Cache-Control: no-store`. Hřiště má přísnou CSP a nenačítá nic z cizích domén, písma Geist jsou součástí balíčku `server`.
+- **Supabase:** tabulky mají zapnuté RLS, jinak by byly čitelné přes veřejný klíč `anon`.
+- **Chybná konfigurace LLM** v obalu `edge-supabase` službu neshodí: zapíše se do logu a běží jen pravidla a slovník.
 - **Tajemství** jen v prostředí a ve správci tajemství. Nikdy ne v repozitáři ani ve frontendu.
 - **GDPR:** jméno je osobní údaj. Úložiště obsahuje jednotlivé tokeny bez vazby na osobu. U poskytovatelů LLM ověřit smlouvu o zpracování a region. Toto není právní poradenství.
 - **Licence závislostí:** MIT nebo obdobná. Nepoužívat modely MorphoDiTa/MorfFlex (CC BY-NC-SA).

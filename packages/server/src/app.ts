@@ -1,9 +1,13 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
+import { FONTS } from './fonts.js';
 import { renderPlaygroundHtml } from './playground.js';
 import type {
+  CaseNumber,
   CaseOrGender,
   DeclineOptions,
+  DeclineResult,
   Gender,
   Hooks,
   PadomatEngine,
@@ -38,6 +42,7 @@ export type AuthMode = 'none' | 'static-key';
 
 const MAX_LEGACY_LEN = 8000;
 const MAX_V1_NAMES = 500;
+const ALL_CASES: readonly CaseNumber[] = [1, 2, 3, 4, 5, 6, 7];
 
 const POSSESSIVE_VALUES = [
   'muzsky-z',
@@ -62,6 +67,8 @@ const V1DeclineBodySchema = z.object({
     .max(MAX_V1_NAMES),
   case: z.number().int().min(0).max(7).default(5),
   gender: z.enum(['m', 'f', 'fm']).nullable().optional(),
+  /** Also return all seven cases of every name. */
+  all_cases: z.boolean().optional(),
   options: z
     .object({
       gender: z.enum(['m', 'f', 'fm']).nullable().optional(),
@@ -170,11 +177,17 @@ function v1DeclineOptions(body: V1DeclineBody): DeclineOptions {
 
 async function runV1Decline(engine: PadomatEngine, body: V1DeclineBody) {
   const defaultGender = body.gender ?? body.options?.gender ?? null;
-  return engine.declineBatch(
-    body.names.map((n) => ({ name: n.name, gender: n.gender ?? defaultGender })),
-    body.case as CaseOrGender,
-    v1DeclineOptions(body),
-  );
+  const inputs = body.names.map((n) => ({ name: n.name, gender: n.gender ?? defaultGender }));
+  const options = v1DeclineOptions(body);
+  const results = await engine.declineBatch(inputs, body.case as CaseOrGender, options);
+  if (!body.all_cases) return results.map((r) => ({ ...r, cases: undefined }));
+
+  const byCase: DeclineResult[][] = [];
+  for (const c of ALL_CASES) byCase.push(await engine.declineBatch(inputs, c, options));
+  return results.map((r, i) => ({
+    ...r,
+    cases: Object.fromEntries(ALL_CASES.map((c, k) => [String(c), byCase[k]![i]!.output])),
+  }));
 }
 
 type V1Results = Awaited<ReturnType<typeof runV1Decline>>;
@@ -189,19 +202,24 @@ function v1ResultsJson(results: V1Results) {
       confidence: Number(r.confidence.toFixed(3)),
       source: r.source,
       needs_review: r.needsReview,
+      ...(r.cases ? { cases: r.cases } : {}),
     })),
   };
 }
+
+const MAX_TRACKED_CLIENTS = 5000;
 
 /** Fixed-window per-key rate limiter kept in memory (best effort in serverless). */
 function createRateLimiter(max: number, windowMs: number) {
   const windows = new Map<string, { count: number; resetAt: number }>();
   return (key: string, now: number = Date.now()): { allowed: boolean; retryAfterSec: number } => {
-    if (windows.size > 5000) {
-      for (const [k, w] of windows) if (w.resetAt <= now) windows.delete(k);
-    }
     const current = windows.get(key);
     if (!current || current.resetAt <= now) {
+      if (windows.size >= MAX_TRACKED_CLIENTS) {
+        for (const [k, w] of windows) if (w.resetAt <= now) windows.delete(k);
+        // Still full of live windows: drop the oldest so memory stays bounded
+        if (windows.size >= MAX_TRACKED_CLIENTS) windows.delete(windows.keys().next().value!);
+      }
       windows.set(key, { count: 1, resetAt: now + windowMs });
       return { allowed: true, retryAfterSec: 0 };
     }
@@ -221,13 +239,60 @@ function clientKey(req: Request): string {
   return 'unknown';
 }
 
+/** Counts the actual bytes, so a missing or false content-length does not get around it. */
+function limitBody(maxSize: number) {
+  return bodyLimit({
+    maxSize,
+    onError: (c: Context) => c.json({ error: 'Vstup je příliš dlouhý.' }, 413),
+  });
+}
+
 export function createApp(config: ServerAppConfig): Hono {
   const app = new Hono();
   const hooks = config.hooks ?? createDefaultHooks({ authMode: 'none' });
   const version = config.version ?? '0.1.0';
 
+  // Names are personal data and the legacy key travels in the URL: never cache, never leak a referrer
+  app.use('*', async (c, next) => {
+    await next();
+    c.header('x-content-type-options', 'nosniff');
+    c.header('referrer-policy', 'no-referrer');
+    if (!c.res.headers.has('cache-control')) c.header('cache-control', 'no-store');
+  });
+
+  // Never expose internals (store or provider errors) to the client
+  app.onError((err, c) => {
+    console.error('Unhandled request error:', err instanceof Error ? err.message : 'unknown');
+    return c.json({ error: 'Vnitřní chyba serveru. Zkuste to prosím znovu.' }, 500);
+  });
+
   app.get('/', (c) => {
-    return c.html(renderPlaygroundHtml(version, { publicPlayground: Boolean(config.playground) }));
+    const nonce = crypto.randomUUID();
+    c.header(
+      'content-security-policy',
+      [
+        "default-src 'none'",
+        `script-src 'nonce-${nonce}'`,
+        `style-src 'nonce-${nonce}'`,
+        "font-src 'self'",
+        'img-src data:',
+        "connect-src 'self'",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+      ].join('; '),
+    );
+    return c.html(renderPlaygroundHtml(version, { publicPlayground: Boolean(config.playground), nonce }));
+  });
+
+  app.get('/fonts/:file', (c) => {
+    const file = c.req.param('file');
+    const font = Object.hasOwn(FONTS, file) ? FONTS[file] : undefined;
+    if (!font) return c.notFound();
+    return c.body(Uint8Array.from(atob(font), (ch) => ch.charCodeAt(0)), 200, {
+      'content-type': 'font/woff2',
+      'cache-control': 'public, max-age=31536000, immutable',
+    });
   });
 
   app.get('/healthz', (c) => {
@@ -339,16 +404,11 @@ export function createApp(config: ServerAppConfig): Hono {
   });
 
   // New API v1: POST /v1/decline (TECH.md 4.2)
-  app.post('/v1/decline', async (c) => {
+  app.post('/v1/decline', limitBody(256_000), async (c) => {
     const started = Date.now();
     const principal = await hooks.authenticate(c.req.raw);
     if (!principal) {
       return c.json({ error: 'Klíč není platný. Zkontrolujte, zda je zadán celý.' }, 401);
-    }
-
-    const contentLength = Number(c.req.header('content-length') ?? '0');
-    if (contentLength > 256_000) {
-      return c.json({ error: 'Vstup je příliš dlouhý.' }, 413);
     }
 
     let rawBody: unknown;
@@ -395,7 +455,7 @@ export function createApp(config: ServerAppConfig): Hono {
     const maxNameLength = pg.maxNameLength ?? 100;
     const limiter = createRateLimiter(pg.maxRequestsPerMinute ?? 120, 60_000);
 
-    app.post('/playground/decline', async (c) => {
+    app.post('/playground/decline', limitBody(16_000), async (c) => {
       const rate = limiter(clientKey(c.req.raw));
       if (!rate.allowed) {
         return c.json(
@@ -403,11 +463,6 @@ export function createApp(config: ServerAppConfig): Hono {
           429,
           { 'retry-after': String(rate.retryAfterSec) },
         );
-      }
-
-      const contentLength = Number(c.req.header('content-length') ?? '0');
-      if (contentLength > 16_000) {
-        return c.json({ error: 'Vstup je příliš dlouhý.' }, 413);
       }
 
       let rawBody: unknown;

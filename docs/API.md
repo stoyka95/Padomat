@@ -81,6 +81,7 @@ Moderní rozhraní určené pro nové integrace (CRM, e-mailing, automatizace, b
 |---|---|---|---|
 | `names` | `Array<{ name: string, gender?: "m" \| "f" \| "fm" \| null }>` | *povinné* | 1 až 500 jmen v 1. pádu (max. 200 znaků na jméno). |
 | `case` | `0 \| 1 \| 2 \| 3 \| 4 \| 5 \| 6 \| 7` | `5` | Cílový pád (`1` nominativ … `5` vokativ … `7` instrumentál). `0` vrátí pouze rod (`m`, `f`, `fm`). |
+| `all_cases` | `boolean` | `false` | Přidá ke každému výsledku pole `cases` se všemi sedmi tvary (`{"1": "…", …, "7": "…"}`). |
 | `gender` | `"m" \| "f" \| "fm" \| null` | `null` | Volitelný výchozí rod pro všechna jména v dávce, která nemají vlastní `gender`. |
 | `options.greeting_male` | `string` | `"pane"` | Oslovení před mužským jménem v 5. pádu. |
 | `options.greeting_female` | `string` | `"paní"` | Oslovení před ženským jménem v 5. pádu. |

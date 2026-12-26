@@ -69,11 +69,12 @@ export class GeminiProvider implements LlmProvider {
     if (!this.breaker.canAttempt()) {
       throw new Error('Gemini circuit breaker open');
     }
-    const url = `${this.baseUrl}/models/${encodeURIComponent(this.model)}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
+    const url = `${this.baseUrl}/models/${encodeURIComponent(this.model)}:generateContent`;
     try {
       const res = await this.fetchImpl(url, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        // The key goes in a header: URLs end up in proxy and error logs
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': this.apiKey },
         signal: AbortSignal.timeout(req.timeoutMs),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: req.system }] },

@@ -182,6 +182,7 @@ CREATE TABLE IF NOT EXISTS name_tokens (
 );
 
 CREATE INDEX IF NOT EXISTS idx_name_tokens_status ON name_tokens (status, id);
+-- Bez RLS by tabulku mohl číst i měnit kdokoli s veřejným klíčem anon
 ALTER TABLE name_tokens ENABLE ROW LEVEL SECURITY;
 ```
 
@@ -202,6 +203,7 @@ import { createSupabaseHandler } from '@padomat/edge-supabase';
 const handler = createSupabaseHandler({
   // Volitelně předejte pg executor připojený na Supabase Postgres (Pool/Client)
   env: Deno.env.toObject(),
+  basePath: '/padomat', // Supabase předává v cestě i název funkce
 });
 
 Deno.serve(handler);
@@ -237,9 +239,9 @@ Repozitář obsahuje `api/index.ts` (serverless funkce) a `vercel.json`. Propojt
 | `PADOMAT_API_KEY` | silný náhodný klíč (`openssl rand -hex 24`), určený pro volající API |
 | `PADOMAT_PUBLIC_PLAYGROUND` | `true` = hřiště na webu funguje bez klíče (jen pravidla a slovník, bez LLM, s limity). Výchozí je vypnuto. |
 | `PADOMAT_PLAYGROUND_RATE_LIMIT` | volitelně, požadavků za minutu na klienta (výchozí 120) |
-| `PADOMAT_LLM_PROVIDER`, `PADOMAT_LLM_MODEL`, `PADOMAT_LLM_API_KEY` | volitelný LLM. Při zvoleném poskytovateli bez klíče funkce při startu spadne (`FUNCTION_INVOCATION_FAILED`). |
+| `PADOMAT_LLM_PROVIDER`, `PADOMAT_LLM_MODEL`, `PADOMAT_LLM_API_KEY` | volitelný LLM. Při chybné konfiguraci (např. chybí klíč) služba běží dál bez LLM a důvod zapíše do logu. |
 
-Úložiště je na Vercelu jen v paměti a po studeném startu se předvyplní ze `data/names/seed-cs.jsonl`. Naučená jména se tedy neuchovají. Pro trvalé úložiště předejte Postgres přes `pg` v `createSupabaseHandler`.
+Úložiště je na Vercelu jen v paměti a po studeném startu se předvyplní ze všech souborů `data/names/*.jsonl`. Naučená jména se tedy neuchovají. Pro trvalé úložiště předejte Postgres přes `pg` v `createSupabaseHandler`.
 
 ---
 
