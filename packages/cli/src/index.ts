@@ -97,7 +97,7 @@ export async function runCli(argv: string[] = process.argv.slice(2)): Promise<vo
     const engine = new PadomatEngine({ store, llm: provider, llmTimeoutMs: timeoutMs });
     const authMode = (process.env.AUTH_MODE ?? 'none') as AuthMode;
     const hooks = createDefaultHooks({ authMode, staticKey: process.env.PADOMAT_API_KEY });
-    const app = createApp({ engine, hooks });
+    const app = createApp({ engine, hooks, reviewStore: store });
     const port = Number(values.port) || 8787;
 
     startServer({ app, hostname: values.host, port, authMode });

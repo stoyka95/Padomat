@@ -21,7 +21,7 @@ describe('server hardening', () => {
   });
 
   it('serves embedded fonts and nothing else from /fonts', async () => {
-    const font = await app.request('/fonts/geist-latin-ext.woff2');
+    const font = await app.request('/fonts/dm-sans-latin-ext.woff2');
     expect(font.headers.get('content-type')).toBe('font/woff2');
     expect(new TextDecoder().decode((await font.arrayBuffer()).slice(0, 4))).toBe('wOF2');
     expect((await app.request('/fonts/constructor')).status).toBe(404);

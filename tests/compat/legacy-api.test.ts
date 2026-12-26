@@ -76,7 +76,7 @@ describe('API v1 (/v1/decline, /healthz & / playground)', () => {
     expect(res.headers.get('content-type')).toContain('text/html');
     const html = await res.text();
     expect(html).toContain('pádomat');
-    expect(html).toContain('01 / HŘIŠTĚ');
+    expect(html).toContain('id="hriste"');
   });
 
   it('returns healthz status', async () => {
