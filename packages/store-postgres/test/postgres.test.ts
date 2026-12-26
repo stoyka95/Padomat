@@ -1,5 +1,7 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
-import { PostgresNameStore, type PgQueryExecutor } from '@padomat/store-postgres';
+import { readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { POSTGRES_SCHEMA_SQL, PostgresNameStore, type PgQueryExecutor } from '@padomat/store-postgres';
 import { runNameStoreContractTests } from '@padomat/core/test/store-contract';
 
 /**
@@ -52,4 +54,9 @@ runNameStoreContractTests('PostgresNameStore', async () => {
     store: new PostgresNameStore(pg),
     cleanup: close,
   };
+});
+
+it('docs/postgres-schema.sql matches the schema used by migrate()', () => {
+  const file = readFileSync(new URL('../../../docs/postgres-schema.sql', import.meta.url), 'utf8');
+  expect(file).toContain(POSTGRES_SCHEMA_SQL.trim());
 });

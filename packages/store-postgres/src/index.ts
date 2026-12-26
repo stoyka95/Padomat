@@ -74,6 +74,8 @@ ALTER TABLE name_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE titles ENABLE ROW LEVEL SECURITY;
 `;
 
+const KEYS_PER_QUERY = 500;
+
 function createId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -122,18 +124,20 @@ export class PostgresNameStore implements NameStore {
     const result = new Map<string, NameToken>();
     if (keys.length === 0) return result;
 
-    for (const k of keys) {
-      const norm = normalizeToken(k.tokenNorm);
+    // One round trip per chunk: a batch of names asks for hundreds of keys
+    for (let start = 0; start < keys.length; start += KEYS_PER_QUERY) {
+      const chunk = keys.slice(start, start + KEYS_PER_QUERY);
+      const values = chunk.map((_, i) => `($${i * 3 + 1}, $${i * 3 + 2}, $${i * 3 + 3})`).join(', ');
       const { rows } = await this.db.query<PgTokenRow>(
         `SELECT id, token_norm, kind, gender, forms, possessive, source, confidence, status,
                 llm_provider, llm_model, created_at, updated_at
          FROM name_tokens
-         WHERE token_norm = $1 AND kind = $2 AND gender = $3${opts?.includeRejected ? '' : " AND status != 'rejected'"}`,
-        [norm, k.kind, k.gender],
+         WHERE (token_norm, kind, gender) IN (VALUES ${values})${opts?.includeRejected ? '' : " AND status != 'rejected'"}`,
+        chunk.flatMap((k) => [normalizeToken(k.tokenNorm), k.kind, k.gender]),
       );
-      const row = rows[0];
-      if (row) {
-        result.set(tokenKeyString({ tokenNorm: norm, kind: k.kind, gender: k.gender }), rowToToken(row));
+      for (const row of rows) {
+        const token = rowToToken(row);
+        result.set(tokenKeyString(token), token);
       }
     }
     return result;
