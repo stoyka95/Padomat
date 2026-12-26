@@ -10,6 +10,7 @@ Praktický průvodce nasazením Pádomatu na vlastní VPS s doménou a HTTPS, 
 2. [VPS bez Dockeru (Node.js 22 + systemd + Nginx)](#2-vps-bez-dockeru-nodejs-22--systemd--nginx)
 3. [Supabase (Edge Function + PostgreSQL)](#3-supabase-edge-function--postgresql)
 4. [Další platformy (Coolify, Railway, Fly.io, Cloudflare Workers)](#4-další-platformy-kam-pádomat-patří)
+   - [Vercel](#vercel)
 5. [Napojení do automatizací a CRM (Make.com, n8n, Zapier, CRM)](#5-napojení-do-automatizací-a-crm)
 6. [Cachování, výkon a úspora nákladů](#6-cachování-výkon-a-úspora-nákladů)
 7. [Jak Pádomat používat nejlépe (Best Practices)](#7-jak-pádomat-používat-nejlépe)
@@ -181,6 +182,7 @@ CREATE TABLE IF NOT EXISTS name_tokens (
 );
 
 CREATE INDEX IF NOT EXISTS idx_name_tokens_status ON name_tokens (status, id);
+-- Bez RLS by tabulku mohl číst i měnit kdokoli s veřejným klíčem anon
 ALTER TABLE name_tokens ENABLE ROW LEVEL SECURITY;
 ```
 
@@ -201,6 +203,7 @@ import { createSupabaseHandler } from '@padomat/edge-supabase';
 const handler = createSupabaseHandler({
   // Volitelně předejte pg executor připojený na Supabase Postgres (Pool/Client)
   env: Deno.env.toObject(),
+  basePath: '/padomat', // Supabase předává v cestě i název funkce
 });
 
 Deno.serve(handler);
@@ -226,6 +229,29 @@ supabase functions deploy padomat --no-verify-jwt
 | **Vlastní Node / Next.js / NestJS backend** | Nulová síťová latence (< 1 ms) | Importujte přímo `import { decline } from '@padomat/core'` — nepotřebujete ani samostatný HTTP server. |
 | **100 % offline firemní intranet + Ollama** | Žádná data neopouštějí firemní síť (striktní GDPR) | Spusťte lokálně Ollama (`qwen2.5:7b`) a nastavte `PADOMAT_LLM_PROVIDER=openai-compatible` + `PADOMAT_LLM_BASE_URL=http://127.0.0.1:11434/v1`. |
 
+### Vercel
+
+Repozitář obsahuje `api/index.ts` (serverless funkce) a `vercel.json`. Propojte repozitář s projektem na Vercelu, framework nechte na „Other“ a nastavte proměnné prostředí:
+
+| Proměnná | Hodnota |
+|---|---|
+| `AUTH_MODE` | `static-key` |
+| `PADOMAT_API_KEY` | silný náhodný klíč (`openssl rand -hex 24`), určený pro volající API |
+| `PADOMAT_PUBLIC_PLAYGROUND` | `true` = hřiště na webu funguje bez klíče (jen pravidla a slovník, bez LLM, s limity). Výchozí je vypnuto. |
+| `PADOMAT_PLAYGROUND_RATE_LIMIT` | volitelně, požadavků za minutu na klienta (výchozí 120) |
+| `PADOMAT_LLM_PROVIDER`, `PADOMAT_LLM_MODEL`, `PADOMAT_LLM_API_KEY` | volitelný LLM. Při chybné konfiguraci (např. chybí klíč) služba běží dál bez LLM a důvod zapíše do logu. |
+
+Úložiště je na Vercelu jen v paměti a po studeném startu se předvyplní ze všech souborů `data/names/*.jsonl`. Naučená jména se tedy neuchovají, dokud nepřipojíte databázi.
+
+**Trvalé úložiště (doporučeno).** V projektu na Vercelu otevřete **Storage → Create Database → Neon** a databázi propojte s projektem. Vercel sám doplní `DATABASE_URL`. Pak přidejte:
+
+| Proměnná | Hodnota |
+|---|---|
+| `DATABASE_URL` | libovolný Postgres (Neon, Supabase, vlastní). Stačí i `POSTGRES_URL`. |
+| `PADOMAT_DB_MIGRATE` | `true` = při startu vytvoří chybějící tabulky. Bez ní spusťte [postgres-schema.sql](postgres-schema.sql) ručně. |
+
+Po novém nasazení se jména z pravidel a LLM ukládají natrvalo a na `/kontrola` je můžete potvrzovat a opravovat (přihlášení klíčem `PADOMAT_API_KEY`). Při výpadku databáze služba odpovídá ze slovníku a pravidel.
+
 ---
 
 ## 5. Napojení do automatizací a CRM
@@ -233,7 +259,7 @@ supabase functions deploy padomat --no-verify-jwt
 - **Make.com:** modul **HTTP → Make a request** (`GET /api` nebo `POST /v1/decline`). Při migraci ze starších scénářů stačí změnit URL a klíč.
 - **n8n:** uzel **HTTP Request** → metoda `POST`, URL `https://api.vasedomena.cz/v1/decline`, autentizace Header Auth (`Authorization: Bearer <klíč>`). Pro zpracování 100 kontaktů najednou pošlete pole v jednom dotazu.
 - **CRM (Creatio, Raynet, HubSpot, Pipedrive, eWay-CRM):** volejte Pádomat **jednou při založení nebo úpravě kontaktu** a výsledek uložte do vlastního pole `Oslovení (5. pád)` přímo v CRM. Při rozesílání e-mailů už pak API nemusíte volat opakovaně.
-- **Google Sheets / Excel:** přes Google Apps Script (viz [docs/API.md](API.md#google-apps-script)) nebo Power Query (`Web.Contents`).
+- **Google Sheets / Excel:** přes Google Apps Script (viz [docs/API.md](API.md#google-tabulky-apps-script)) nebo Power Query (`Web.Contents`).
 
 ---
 

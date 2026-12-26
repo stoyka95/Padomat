@@ -31,8 +31,8 @@ export class MemoryNameStore implements NameStore {
     const now = new Date().toISOString();
 
     if (existing) {
-      // Never overwrite a verified entry with an auto/review entry
-      if (existing.status === 'verified' && input.status !== 'verified') {
+      // Human decisions (verified, rejected) are only replaced by a verified entry
+      if ((existing.status === 'verified' || existing.status === 'rejected') && input.status !== 'verified') {
         return { added: false };
       }
       const updated: NameToken = {
@@ -71,7 +71,10 @@ export class MemoryNameStore implements NameStore {
     return { added: true };
   }
 
-  async getTokens(keys: TokenKey[]): Promise<Map<string, NameToken>> {
+  async getTokens(
+    keys: TokenKey[],
+    opts?: { includeRejected?: boolean },
+  ): Promise<Map<string, NameToken>> {
     const result = new Map<string, NameToken>();
     for (const k of keys) {
       const keyStr = tokenKeyString({
@@ -80,7 +83,7 @@ export class MemoryNameStore implements NameStore {
         gender: k.gender,
       });
       const found = this.byKey.get(keyStr);
-      if (found && found.status !== 'rejected') {
+      if (found && (opts?.includeRejected || found.status !== 'rejected')) {
         result.set(keyStr, { ...found, forms: { ...found.forms } });
       }
     }

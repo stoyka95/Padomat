@@ -6,4 +6,5 @@ export * from './parse.js';
 export * from './rules.js';
 export * from './validate.js';
 export * from './store-memory.js';
+export * from './store-layered.js';
 export * from './pipeline.js';

@@ -16,11 +16,19 @@ import type {
   TitleEntry,
   TokenKind,
 } from './types.js';
-import { isCompany, isInvalidNameString, matchCase, normalizeInput, normalizeToken, tokenKeyString } from './normalize.js';
+import {
+  canonicalCase,
+  isCompany,
+  isInvalidNameString,
+  matchCase,
+  normalizeInput,
+  normalizeToken,
+  tokenKeyString,
+} from './normalize.js';
 import { parseName } from './parse.js';
 import { declineTokenByRules } from './rules.js';
 import { DEFAULT_TITLES } from './titles.js';
-import { validateForms } from './validate.js';
+import { isPlausibleToken, sanitizePossessive, validateForms } from './validate.js';
 
 const DEFAULT_OPTIONS: Required<
   Pick<
@@ -48,6 +56,10 @@ const DEFAULT_OPTIONS: Required<
   neutral: 'Dobrý den',
   minConfidence: 0.8,
 };
+
+/** Fixed threshold for caching rule results as 'auto'. Independent of the caller's min_confidence. */
+const AUTO_CACHE_MIN_CONFIDENCE = 0.8;
+const BATCH_CONCURRENCY = 8;
 
 const LLM_JSON_SCHEMA = {
   type: 'object',
@@ -90,7 +102,7 @@ interface ResolvedToken {
 interface LlmParsedPayload {
   gender?: Gender;
   forms?: Partial<Forms>;
-  possessive?: PossessiveForms;
+  possessive?: unknown;
   confidence?: number;
 }
 
@@ -124,8 +136,9 @@ async function resolveWithLlm(
       });
       const payload = res.json as LlmParsedPayload | null;
       if (!payload || typeof payload !== 'object' || !payload.forms) continue;
-      const effGender = payload.gender ?? gender;
-      const check = validateForms(token, kind, effGender, payload.forms);
+      // Forms for another gender must never be stored or returned under the requested one
+      if ((payload.gender === 'm' || payload.gender === 'f') && payload.gender !== gender) continue;
+      const check = validateForms(token, kind, gender, payload.forms);
       if (!check.valid) continue;
       const confidence =
         typeof payload.confidence === 'number' && payload.confidence >= 0 && payload.confidence <= 1
@@ -133,135 +146,46 @@ async function resolveWithLlm(
           : 0.5;
       return {
         forms: payload.forms as Forms,
-        possessive: payload.possessive,
+        possessive: sanitizePossessive(token, payload.possessive),
         confidence,
       };
-    } catch {
-      // Fall through to retry or return null
+    } catch (err) {
+      // Retry only malformed JSON. Repeating a timeout or HTTP error would just double the latency.
+      if (!(err instanceof SyntaxError)) return null;
     }
   }
   return null;
 }
 
-async function resolveToken(
-  rawToken: string,
-  kind: TokenKind,
-  gender: Gender,
-  store: NameStore | undefined,
-  llm: LlmProvider | null | undefined,
-  llmTimeoutMs: number,
-  minConfidence: number,
-): Promise<ResolvedToken> {
-  const norm = normalizeToken(rawToken);
-  const key = { tokenNorm: norm, kind, gender };
-  const keyStr = tokenKeyString(key);
+type LlmForms = Awaited<ReturnType<typeof resolveWithLlm>>;
 
-  // 1. Store lookup (verified > auto)
-  if (store) {
-    const foundMap = await store.getTokens([key]);
-    const found: NameToken | undefined = foundMap.get(keyStr);
-    if (found && (found.status === 'verified' || found.status === 'auto')) {
-      return {
-        forms: {
-          '1': matchCase(rawToken, found.forms['1']),
-          '2': matchCase(rawToken, found.forms['2']),
-          '3': matchCase(rawToken, found.forms['3']),
-          '4': matchCase(rawToken, found.forms['4']),
-          '5': matchCase(rawToken, found.forms['5']),
-          '6': matchCase(rawToken, found.forms['6']),
-          '7': matchCase(rawToken, found.forms['7']),
-        },
-        possessive: found.possessive,
-        confidence: found.status === 'verified' ? Math.max(found.confidence, 0.98) : found.confidence,
-        source: 'store',
-        needsReview: false,
-      };
-    }
-  }
-
-  // 2. Rules
-  const ruleRes = declineTokenByRules(rawToken, kind, gender);
-  const ruleValid = validateForms(rawToken, kind, gender, ruleRes.forms);
-
-  if (ruleValid.valid && ruleRes.confidence >= minConfidence) {
-    if (store) {
-      const toSave: NameTokenInput = {
-        tokenNorm: norm,
-        kind,
-        gender,
-        forms: ruleRes.forms,
-        possessive: ruleRes.possessive,
-        source: 'rules',
-        confidence: ruleRes.confidence,
-        status: 'auto',
-      };
-      await store.putToken(toSave);
-    }
-    return {
-      forms: ruleRes.forms,
-      possessive: ruleRes.possessive,
-      confidence: ruleRes.confidence,
-      source: 'rules',
-      needsReview: false,
-    };
-  }
-
-  // 3. Optional LLM fallback
-  if (llm) {
-    const llmRes = await resolveWithLlm(rawToken, kind, gender, llm, llmTimeoutMs);
-    if (llmRes) {
-      const needsReview = true; // TECH.md / AGENTS.md rule 6: LLM outputs are saved as 'review'
-      if (store) {
-        await store.putToken({
-          tokenNorm: norm,
-          kind,
-          gender,
-          forms: llmRes.forms,
-          possessive: llmRes.possessive,
-          source: 'llm',
-          confidence: llmRes.confidence,
-          status: 'review',
-          llmProvider: llm.name,
-          llmModel: llm.model,
-        });
-      }
-      return {
-        forms: llmRes.forms,
-        possessive: llmRes.possessive,
-        confidence: llmRes.confidence,
-        source: 'llm',
-        needsReview,
-      };
-    }
-  }
-
-  // Fallback: record for review if invalid or low confidence
-  if (store && ruleValid.valid) {
-    await store.putToken({
-      tokenNorm: norm,
-      kind,
-      gender,
-      forms: ruleRes.forms,
-      possessive: ruleRes.possessive,
-      source: 'rules',
-      confidence: ruleRes.confidence,
-      status: 'review',
-    });
-  }
-
+function formsLike(rawToken: string, forms: Forms): Forms {
   return {
-    forms: ruleRes.forms,
-    possessive: ruleRes.possessive,
-    confidence: ruleValid.valid ? ruleRes.confidence : 0,
-    source: 'rules',
-    needsReview: true,
+    '1': matchCase(rawToken, forms['1']),
+    '2': matchCase(rawToken, forms['2']),
+    '3': matchCase(rawToken, forms['3']),
+    '4': matchCase(rawToken, forms['4']),
+    '5': matchCase(rawToken, forms['5']),
+    '6': matchCase(rawToken, forms['6']),
+    '7': matchCase(rawToken, forms['7']),
   };
+}
+
+function possessiveLike(rawToken: string, possessive?: PossessiveForms): PossessiveForms | undefined {
+  if (!possessive) return undefined;
+  const out: PossessiveForms = {};
+  for (const [key, value] of Object.entries(possessive)) {
+    if (value) out[key as keyof PossessiveForms] = matchCase(rawToken, value);
+  }
+  return out;
 }
 
 export class PadomatEngine {
   private readonly store?: NameStore;
   private readonly llm?: LlmProvider | null;
   private readonly llmTimeoutMs: number;
+  private readonly cacheResults: boolean;
+  private readonly pendingLlm = new Map<string, Promise<LlmForms>>();
   private readonly titles: readonly TitleEntry[];
   private readonly knownFirstNames?: ReadonlyMap<string, Gender>;
 
@@ -269,8 +193,110 @@ export class PadomatEngine {
     this.store = config.store;
     this.llm = config.llm ?? null;
     this.llmTimeoutMs = config.llmTimeoutMs ?? 8000;
+    this.cacheResults = config.cacheResults ?? true;
     this.titles = config.titles ?? DEFAULT_TITLES;
     this.knownFirstNames = config.knownFirstNames;
+  }
+
+  /** Caching is best effort: a failed write must not fail the request. */
+  private async cacheToken(token: NameTokenInput): Promise<void> {
+    if (!this.store || !this.cacheResults) return;
+    try {
+      await this.store.putToken(token);
+    } catch {
+      // The result is still valid, it just will not be cached
+    }
+  }
+
+  /** Concurrent requests for the same token share one LLM call. */
+  private askLlm(llm: LlmProvider, keyStr: string, token: string, kind: TokenKind, gender: Gender): Promise<LlmForms> {
+    const pending = this.pendingLlm.get(keyStr);
+    if (pending) return pending;
+    const call = resolveWithLlm(token, kind, gender, llm, this.llmTimeoutMs).finally(() => {
+      this.pendingLlm.delete(keyStr);
+    });
+    this.pendingLlm.set(keyStr, call);
+    return call;
+  }
+
+  /** Resolves one token: store, then rules, then LLM. Forms are stored in canonical case and returned like the input. */
+  private async resolveToken(
+    rawToken: string,
+    kind: TokenKind,
+    gender: Gender,
+    minConfidence: number,
+  ): Promise<ResolvedToken> {
+    const token = canonicalCase(rawToken);
+    const key = { tokenNorm: normalizeToken(token), kind, gender };
+    const keyStr = tokenKeyString(key);
+    const result = (
+      r: { forms: Forms; possessive?: PossessiveForms; confidence: number },
+      source: ResultSource,
+      needsReview: boolean,
+    ): ResolvedToken => ({
+      forms: formsLike(rawToken, r.forms),
+      possessive: possessiveLike(rawToken, r.possessive),
+      confidence: r.confidence,
+      source,
+      needsReview,
+    });
+
+    // 1. Store (verified > auto)
+    const found: NameToken | undefined = this.store
+      ? (await this.store.getTokens([key], { includeRejected: true })).get(keyStr)
+      : undefined;
+    if (found?.status === 'verified') {
+      return result({ ...found, confidence: Math.max(found.confidence, 0.98) }, 'store', false);
+    }
+    if (found?.status === 'auto' && found.confidence >= minConfidence) {
+      return result(found, 'store', false);
+    }
+    if (found?.status === 'rejected') {
+      // A human said the forms are wrong. Stay neutral until someone supplies verified ones.
+      return result({ forms: found.forms, confidence: 0 }, 'store', true);
+    }
+
+    // 2. Rules
+    const rules = declineTokenByRules(token, kind, gender);
+    const rulesValid = validateForms(token, kind, gender, rules.forms).valid;
+    const cacheable = rulesValid && rules.confidence >= AUTO_CACHE_MIN_CONFIDENCE;
+    if (rulesValid && (cacheable ? found?.status !== 'auto' : !found)) {
+      await this.cacheToken({
+        ...key,
+        forms: rules.forms,
+        possessive: rules.possessive,
+        source: 'rules',
+        confidence: rules.confidence,
+        status: cacheable ? 'auto' : 'review',
+      });
+    }
+    if (rulesValid && rules.confidence >= minConfidence) {
+      return result(rules, 'rules', !cacheable);
+    }
+
+    // 3. Optional LLM fallback. An unconfirmed LLM answer is reused instead of paying for it again.
+    if (this.llm && found?.status === 'review' && found.source === 'llm') {
+      return result(found, 'store', true);
+    }
+    if (this.llm && isPlausibleToken(token)) {
+      const answer = await this.askLlm(this.llm, keyStr, token, kind, gender);
+      if (answer) {
+        // AGENTS.md rule 6: LLM output stays in 'review' until a human confirms it
+        await this.cacheToken({
+          ...key,
+          forms: answer.forms,
+          possessive: answer.possessive,
+          source: 'llm',
+          confidence: answer.confidence,
+          status: 'review',
+          llmProvider: this.llm.name,
+          llmModel: this.llm.model,
+        });
+        return result(answer, 'llm', true);
+      }
+    }
+
+    return result({ ...rules, confidence: rulesValid ? rules.confidence : 0 }, 'rules', true);
   }
 
   async declineOne(
@@ -380,15 +406,7 @@ export class PadomatEngine {
           needsReview: true,
         };
       }
-      const resolved = await resolveToken(
-        targetToken,
-        targetKind,
-        parsed.gender,
-        this.store,
-        this.llm,
-        this.llmTimeoutMs,
-        opts.minConfidence,
-      );
+      const resolved = await this.resolveToken(targetToken, targetKind, parsed.gender, opts.minConfidence);
       const possForm = resolved.possessive?.[opts.possessive];
       const confidence = Math.min(parsed.genderConfidence, resolved.confidence);
       if (!possForm || confidence < opts.minConfidence) {
@@ -442,15 +460,7 @@ export class PadomatEngine {
     let declinedLast: string | undefined;
 
     if (wantFirst && effectiveFirst) {
-      const r = await resolveToken(
-        effectiveFirst,
-        'first',
-        parsed.gender,
-        this.store,
-        this.llm,
-        this.llmTimeoutMs,
-        opts.minConfidence,
-      );
+      const r = await this.resolveToken(effectiveFirst, 'first', parsed.gender, opts.minConfidence);
       declinedFirst = r.forms[caseKey];
       confidences.push(r.confidence);
       primarySource = r.source;
@@ -458,15 +468,7 @@ export class PadomatEngine {
     }
 
     if (wantLast && effectiveLast) {
-      const r = await resolveToken(
-        effectiveLast,
-        'last',
-        parsed.gender,
-        this.store,
-        this.llm,
-        this.llmTimeoutMs,
-        opts.minConfidence,
-      );
+      const r = await this.resolveToken(effectiveLast, 'last', parsed.gender, opts.minConfidence);
       declinedLast = r.forms[caseKey];
       confidences.push(r.confidence);
       if (r.source === 'llm' || (r.source === 'store' && primarySource !== 'llm')) {
@@ -544,10 +546,15 @@ export class PadomatEngine {
     targetCase: CaseOrGender = 5,
     options: DeclineOptions = {},
   ): Promise<DeclineResult[]> {
-    const results: DeclineResult[] = [];
-    for (const item of inputs) {
-      results.push(await this.declineOne(item, targetCase, options));
-    }
+    const results = new Array<DeclineResult>(inputs.length);
+    let next = 0;
+    const worker = async (): Promise<void> => {
+      while (next < inputs.length) {
+        const i = next++;
+        results[i] = await this.declineOne(inputs[i]!, targetCase, options);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(BATCH_CONCURRENCY, inputs.length) }, worker));
     return results;
   }
 

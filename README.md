@@ -32,7 +32,9 @@ pane Dvořáku
 | **Přivlastňovací tvary** | `Tomáš Dvořák` → `Dvořákův`, `Dvořákova`, `Dvořákovy` |
 | **Přesnost před pokrytím** | při nejistém rodu nebo tvaru vrací bezpečné neutrální oslovení („Dobrý den“), nikdy vymyšlený tvar |
 | **Kompatibilní Legacy API + API v1** | `GET /api` (kompatibilní rozhraní pro přepnutí stávajících integrací) i moderní `POST /v1/decline` |
-| **Lokální webové Hřiště** | interaktivní rozhraní na `http://127.0.0.1:8787` s živým náhledem API volání |
+| **Webové Hřiště** | na `http://127.0.0.1:8787`: jméno ve všech pádech, celý seznam najednou, hotové ukázky pro Google Tabulky, Make a Zapier |
+| **CSV z Excelu a CRM** | nahrajete tabulku, stáhnete ji s doplněným oslovením a sloupcem `ke kontrole` |
+| **Kontrola nejistých jmen** | na `/kontrola` potvrdíte, opravíte nebo zamítnete tvary, které navrhl LLM |
 
 ---
 

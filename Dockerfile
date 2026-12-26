@@ -1,7 +1,7 @@
 FROM node:22-slim AS build
 WORKDIR /app
 
-COPY package.json tsconfig.base.json tsconfig.json ./
+COPY package.json package-lock.json tsconfig.base.json tsconfig.json ./
 COPY packages ./packages
 COPY data ./data
 

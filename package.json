@@ -15,7 +15,7 @@
     "build": "npm run build --workspace=@padomat/core && npm run build --workspace=@padomat/llm && npm run build --workspace=@padomat/store-sqlite && npm run build --workspace=@padomat/store-postgres && npm run build --workspace=@padomat/server && npm run build --workspace=@padomat/cli && npm run build --workspace=@padomat/edge-supabase",
     "test": "vitest run",
     "test:compat": "vitest run tests/compat",
-    "lint": "eslint packages tests scripts",
+    "lint": "eslint packages tests scripts api",
     "typecheck": "tsc --noEmit",
     "data:check": "tsx scripts/data-check.ts",
     "eval:tuning": "tsx scripts/eval.ts --set=tuning",
@@ -29,6 +29,9 @@
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.20.0",
-    "vitest": "^3.0.4"
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

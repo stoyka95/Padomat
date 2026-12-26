@@ -77,7 +77,9 @@ export interface TitleEntry {
 }
 
 export interface NameStore {
-  getTokens(keys: TokenKey[]): Promise<Map<string, NameToken>>;
+  /** Rejected tokens are left out unless `includeRejected` is set. */
+  getTokens(keys: TokenKey[], opts?: { includeRejected?: boolean }): Promise<Map<string, NameToken>>;
+  /** Human decisions win: a verified or rejected token is only replaced by a verified one. */
   putToken(token: NameTokenInput): Promise<void>;
   listReview(opts?: { limit?: number; after?: string }): Promise<NameToken[]>;
   setStatus(id: string, status: TokenStatus, forms?: Forms): Promise<void>;
@@ -176,6 +178,8 @@ export interface PipelineConfig {
   store?: NameStore;
   llm?: LlmProvider | null;
   llmTimeoutMs?: number;
+  /** When false, the engine only reads from the store and never caches results (default true). */
+  cacheResults?: boolean;
   titles?: TitleEntry[];
   /** Optional known first-name gender map (tokenNorm -> 'm' | 'f' | 'fm'). */
   knownFirstNames?: ReadonlyMap<string, Gender>;

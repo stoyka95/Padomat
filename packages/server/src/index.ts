@@ -2,7 +2,13 @@ import { serve } from '@hono/node-server';
 import type { Hono } from 'hono';
 import type { AuthMode } from './app.js';
 
-export { createApp, createDefaultHooks, type AuthMode, type ServerAppConfig } from './app.js';
+export {
+  createApp,
+  createDefaultHooks,
+  type AuthMode,
+  type PlaygroundConfig,
+  type ServerAppConfig,
+} from './app.js';
 
 export interface StartServerOptions {
   app: Hono;

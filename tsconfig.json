@@ -19,7 +19,8 @@
     "packages/*/src/**/*.ts",
     "packages/*/test/**/*.ts",
     "tests/**/*.ts",
-    "scripts/**/*.ts"
+    "scripts/**/*.ts",
+    "api/**/*.ts"
   ],
   "exclude": ["**/dist/**", "node_modules"]
 }

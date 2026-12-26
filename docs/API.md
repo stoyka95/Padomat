@@ -81,6 +81,7 @@ Moderní rozhraní určené pro nové integrace (CRM, e-mailing, automatizace, b
 |---|---|---|---|
 | `names` | `Array<{ name: string, gender?: "m" \| "f" \| "fm" \| null }>` | *povinné* | 1 až 500 jmen v 1. pádu (max. 200 znaků na jméno). |
 | `case` | `0 \| 1 \| 2 \| 3 \| 4 \| 5 \| 6 \| 7` | `5` | Cílový pád (`1` nominativ … `5` vokativ … `7` instrumentál). `0` vrátí pouze rod (`m`, `f`, `fm`). |
+| `all_cases` | `boolean` | `false` | Přidá ke každému výsledku pole `cases` se všemi sedmi tvary (`{"1": "…", …, "7": "…"}`). |
 | `gender` | `"m" \| "f" \| "fm" \| null` | `null` | Volitelný výchozí rod pro všechna jména v dávce, která nemají vlastní `gender`. |
 | `options.greeting_male` | `string` | `"pane"` | Oslovení před mužským jménem v 5. pádu. |
 | `options.greeting_female` | `string` | `"paní"` | Oslovení před ženským jménem v 5. pádu. |
@@ -276,28 +277,46 @@ print(r.json()["results"][0]["output"])  # Vážená paní Nováková
 ### Make.com
 
 1. Přidejte modul **HTTP → Make a request**.
-2. **URL:** `http://<váš-server>:8787/api` (nebo `/v1/decline`).
-3. **Method:** `GET` (pro `/api`) s Query String parametry `pad=5`, `format=json`, `jmeno={{name}}`, případně `pohlavi={{gender}}`.
-4. Zapněte **Parse response = Yes**. Výsledek je v `data[1].odpoved`.
+2. **URL:** `https://<váš-server>/v1/decline`, **Method:** `POST`.
+3. **Headers:** `Authorization` = `Bearer <klíč>`.
+4. **Body type:** Raw, **Content type:** JSON, tělo `{"names":[{"name":"{{1.jmeno}}"}],"case":5}`.
+5. Zapněte **Parse response**. Oslovení je v `data.results[1].output`.
 
-### Google Apps Script
+Starší scénáře s `GET /api` fungují dál, stačí změnit adresu a klíč.
+
+### Zapier
+
+1. Přidejte akci **Webhooks by Zapier → Custom Request** (Webhooks jsou v Zapieru placená funkce).
+2. **Method:** `POST`, **URL:** `https://<váš-server>/v1/decline`.
+3. **Data:** `{"names":[{"name":"<pole se jménem>"}],"case":5}`.
+4. **Headers:** `Authorization: Bearer <klíč>` a `Content-Type: application/json`.
+5. Oslovení vrátí pole `results output`.
+
+### Google Tabulky (Apps Script)
+
+V tabulce otevřete **Rozšíření → Apps Script**, vložte kód a v **Nastavení projektu → Vlastnosti skriptu** přidejte `PADOMAT_KLIC`. Do buňky pak napište `=OSLOVENI(A2:A100)`; celý rozsah se pošle jedním požadavkem (nejvýš 500 jmen).
 
 ```js
-function osloveni(name, gender) {
-  const res = UrlFetchApp.fetch(SERVER_URL + '/v1/decline', {
+function OSLOVENI(jmena) {
+  const bunky = (Array.isArray(jmena) ? jmena.map((r) => r[0]) : [jmena]).map((b) => String(b).trim());
+  const vyplnene = bunky.filter(Boolean);
+  if (!vyplnene.length) return '';
+  const klic = PropertiesService.getScriptProperties().getProperty('PADOMAT_KLIC');
+  const odpoved = UrlFetchApp.fetch('https://<váš-server>/v1/decline', {
     method: 'post',
     contentType: 'application/json',
-    headers: {
-      Authorization: 'Bearer ' + PropertiesService.getScriptProperties().getProperty('PADOMAT_KEY'),
-    },
-    payload: JSON.stringify({
-      names: [{ name: name, gender: gender || null }],
-      case: 5,
-    }),
+    headers: { Authorization: 'Bearer ' + klic },
+    payload: JSON.stringify({ names: vyplnene.map((name) => ({ name })), case: 5 }),
   });
-  return JSON.parse(res.getContentText()).results[0].output;
+  const vysledky = JSON.parse(odpoved.getContentText()).results;
+  let i = 0;
+  return bunky.map((b) => [b ? vysledky[i++].output : '']);
 }
 ```
+
+### CSV z Excelu nebo CRM
+
+Na webu v části **Celý seznam najednou** nahrajte CSV (UTF-8 i windows-1250), vyberte sloupec se jménem a stáhněte soubor s doplněným oslovením, rodem a sloupcem `ke kontrole`. Soubor zůstává v prohlížeči, na server jdou jen jména.
 
 ---
 

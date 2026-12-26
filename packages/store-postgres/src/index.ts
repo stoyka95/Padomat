@@ -67,7 +67,14 @@ CREATE TABLE IF NOT EXISTS titles (
 );
 
 CREATE INDEX IF NOT EXISTS idx_name_tokens_status ON name_tokens (status, id);
+
+-- Supabase exposes the public schema over its API: without RLS anyone with the anon key could read and
+-- write these tables. The table owner (this store) is not affected.
+ALTER TABLE name_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE titles ENABLE ROW LEVEL SECURITY;
 `;
+
+const KEYS_PER_QUERY = 500;
 
 function createId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -110,22 +117,27 @@ export class PostgresNameStore implements NameStore {
     await this.db.query(POSTGRES_SCHEMA_SQL);
   }
 
-  async getTokens(keys: TokenKey[]): Promise<Map<string, NameToken>> {
+  async getTokens(
+    keys: TokenKey[],
+    opts?: { includeRejected?: boolean },
+  ): Promise<Map<string, NameToken>> {
     const result = new Map<string, NameToken>();
     if (keys.length === 0) return result;
 
-    for (const k of keys) {
-      const norm = normalizeToken(k.tokenNorm);
+    // One round trip per chunk: a batch of names asks for hundreds of keys
+    for (let start = 0; start < keys.length; start += KEYS_PER_QUERY) {
+      const chunk = keys.slice(start, start + KEYS_PER_QUERY);
+      const values = chunk.map((_, i) => `($${i * 3 + 1}, $${i * 3 + 2}, $${i * 3 + 3})`).join(', ');
       const { rows } = await this.db.query<PgTokenRow>(
         `SELECT id, token_norm, kind, gender, forms, possessive, source, confidence, status,
                 llm_provider, llm_model, created_at, updated_at
          FROM name_tokens
-         WHERE token_norm = $1 AND kind = $2 AND gender = $3 AND status != 'rejected'`,
-        [norm, k.kind, k.gender],
+         WHERE (token_norm, kind, gender) IN (VALUES ${values})${opts?.includeRejected ? '' : " AND status != 'rejected'"}`,
+        chunk.flatMap((k) => [normalizeToken(k.tokenNorm), k.kind, k.gender]),
       );
-      const row = rows[0];
-      if (row) {
-        result.set(tokenKeyString({ tokenNorm: norm, kind: k.kind, gender: k.gender }), rowToToken(row));
+      for (const row of rows) {
+        const token = rowToToken(row);
+        result.set(tokenKeyString(token), token);
       }
     }
     return result;
@@ -145,7 +157,7 @@ export class PostgresNameStore implements NameStore {
 
     const row = existing.rows[0];
     if (row) {
-      if (row.status === 'verified' && input.status !== 'verified') {
+      if ((row.status === 'verified' || row.status === 'rejected') && input.status !== 'verified') {
         return { added: false };
       }
       await this.db.query(
@@ -158,7 +170,7 @@ export class PostgresNameStore implements NameStore {
              llm_provider = COALESCE($6, llm_provider),
              llm_model = COALESCE($7, llm_model),
              updated_at = $8::timestamptz
-         WHERE id = $9`,
+         WHERE id = $9 AND (status NOT IN ('verified', 'rejected') OR $10 = 'verified')`,
         [
           JSON.stringify(input.forms),
           input.possessive ? JSON.stringify(input.possessive) : null,
@@ -169,6 +181,7 @@ export class PostgresNameStore implements NameStore {
           input.llmModel ?? null,
           now,
           row.id,
+          input.status ?? 'auto',
         ],
       );
       return { added: false };
@@ -179,7 +192,17 @@ export class PostgresNameStore implements NameStore {
       `INSERT INTO name_tokens
        (id, token_norm, kind, gender, forms, possessive, source, confidence, status,
         llm_provider, llm_model, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $11, $12::timestamptz, $13::timestamptz)`,
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $11, $12::timestamptz, $13::timestamptz)
+       ON CONFLICT (token_norm, kind, gender) DO UPDATE
+       SET forms = EXCLUDED.forms,
+           possessive = COALESCE(EXCLUDED.possessive, name_tokens.possessive),
+           source = EXCLUDED.source,
+           confidence = EXCLUDED.confidence,
+           status = EXCLUDED.status,
+           llm_provider = COALESCE(EXCLUDED.llm_provider, name_tokens.llm_provider),
+           llm_model = COALESCE(EXCLUDED.llm_model, name_tokens.llm_model),
+           updated_at = EXCLUDED.updated_at
+       WHERE name_tokens.status NOT IN ('verified', 'rejected') OR EXCLUDED.status = 'verified'`,
       [
         id,
         norm,
