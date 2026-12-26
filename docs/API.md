@@ -1,6 +1,6 @@
 # Dokumentace API — Pádomat
 
-Kompletní technická reference pro HTTP rozhraní (`GET /api`, `POST /v1/decline`, `GET /healthz`), JavaScript/TypeScript knihovnu `@padomat/core` a příkazovou řádku `padomat`.  
+Kompletní technická reference pro HTTP rozhraní (`POST /v1/decline`, `GET /api`, `/v1/review`, `GET /healthz`), JavaScript/TypeScript knihovnu `@padomat/core` a příkazovou řádku `padomat`.  
 Pro nasazení na VPS, doménu, Supabase, Docker a strategie cachování viz **[docs/DEPLOYMENT.md](DEPLOYMENT.md)**.
 
 ---
@@ -12,8 +12,9 @@ Pro nasazení na VPS, doménu, Supabase, Docker a strategie cachování viz **[
 3. [API v1 — `POST /v1/decline` (doporučeno)](#3-api-v1--post-v1decline-doporučeno)
 4. [Legacy API — `GET /api` (kompatibilní rozhraní)](#4-legacy-api--get-api-kompatibilní-rozhraní)
 5. [Zdravotní stav — `GET /healthz`](#5-zdravotní-stav--get-healthz)
-6. [Ukázky integrace (curl, PowerShell, JS, Python, Make.com, Apps Script)](#6-ukázky-integrace)
+6. [Ukázky integrace (curl, PowerShell, JS, Python, Make, Zapier, Google Tabulky, CSV)](#6-ukázky-integrace)
 7. [Knihovna `@padomat/core` a CLI](#7-knihovna-padomatcore-a-cli)
+8. [Kontrola nejistých jmen — `/v1/review`](#8-kontrola-nejistých-jmen--v1review)
 
 ---
 
@@ -23,14 +24,17 @@ Výchozí lokální adresa po spuštění `padomat serve`: **`http://127.0.0.1:8
 
 | Metoda | Cesta | Popis |
 |---|---|---|
-| `GET` | `/` | Interaktivní lokální webové hřiště (Playground) |
+| `GET` | `/` | Webové hřiště: jedno jméno, celý seznam i CSV |
 | `POST` | `/v1/decline` | Moderní JSON API s jistotou (`confidence`), zdrojem (`source`) a dávkovým zpracováním |
 | `GET` | `/api` | Legacy rozhraní kompatibilní s veřejnou specifikací `sklonovani-jmen.cz` |
+| `GET` | `/kontrola` | Stránka pro potvrzení a opravu nejistých tvarů |
+| `GET`, `POST` | `/v1/review` | Totéž přes API, viz [kapitola 8](#8-kontrola-nejistých-jmen--v1review) |
+| `POST` | `/playground/decline` | Veřejné hřiště bez klíče, výchozí stav je vypnuto. Podrobnosti v [TECH.md](../TECH.md) (oddíl 4.4) |
 | `GET` | `/healthz` | Kontrola dostupnosti a verze služby |
 
 ---
 
-## 2. Autentizace a bezpečnost
+## 2. Autentizace a bezpečnost
 
 Chování řídí proměnná prostředí `AUTH_MODE`:
 
@@ -116,10 +120,21 @@ Moderní rozhraní určené pro nové integrace (CRM, e-mailing, automatizace, b
       "confidence": 0.88,
       "source": "rules",
       "needs_review": false
+    },
+    {
+      "input": "Jana Nováková",
+      "output": "paní Nováková",
+      "gender": "f",
+      "type": "person",
+      "confidence": 0.97,
+      "source": "rules",
+      "needs_review": false
     }
   ]
 }
 ```
+
+S naimportovaným slovníkem mají stejná jména `source: "store"` a jistota se může mírně lišit.
 
 **Hodnoty `source`:**
 - `store` — tvar nalezen v lokálním úložišti (seed slovník, schválený záznam nebo cache)
@@ -164,7 +179,7 @@ GET /api?pad=5&jmeno=Tomáš+Dvořák&format=json
 | `pohlavi` | **`0`** (auto), `1` / `f` / `zena` (žena), `2` / `m` / `muz` (muž) | Upřesnění rodu pro cizí a obourodá jména. |
 | `osloveni-muze` | **`pane`** | Text oslovení před mužským jménem. |
 | `osloveni-zeny` | **`paní`** | Text oslovení před ženským jménem. |
-| `osloveni-firmy` | **`vážení`**, nebo `ano` | Text pro firmy v 5. pádu. Hodnota `ano` vypne kontrolu, zda jde o osobní jméno. |
+| `osloveni-firmy` | **`vážení`**, nebo `ano` | Text pro firmy v 5. pádu (na rozdíl od API v1 malým písmenem). Hodnota `ano` vypne kontrolu, zda jde o osobní jméno. |
 | `pouzit-krestni` | **`ne`**, `ano`, nebo vlastní text | Zahrnutí křestního jména. |
 | `pouzit-prijmeni` | **`ano`**, `ne`, nebo vlastní text | Zahrnutí příjmení. |
 | `pouzit-osloveni` | **`ano`**, `ne`, `s-titulem` | Zda vložit „pane/paní“. |
@@ -250,14 +265,13 @@ const res = await fetch('http://127.0.0.1:8787/v1/decline', {
   body: JSON.stringify({
     names: [{ name: 'Tomáš Dvořák' }],
     case: 5,
-    options: { use_title: 'yes' },
   }),
 });
 const { results } = await res.json();
 console.log(results[0].output); // "pane Dvořáku"
 ```
 
-### Python (`urllib` / `requests`)
+### Python (`requests`)
 
 ```python
 import requests
@@ -276,17 +290,17 @@ print(r.json()["results"][0]["output"])  # Vážená paní Nováková
 
 ### Make.com
 
-1. Přidejte modul **HTTP → Make a request**.
+1. Přidejte modul **HTTP → Make a request**.
 2. **URL:** `https://<váš-server>/v1/decline`, **Method:** `POST`.
 3. **Headers:** `Authorization` = `Bearer <klíč>`.
 4. **Body type:** Raw, **Content type:** JSON, tělo `{"names":[{"name":"{{1.jmeno}}"}],"case":5}`.
 5. Zapněte **Parse response**. Oslovení je v `data.results[1].output`.
 
-Starší scénáře s `GET /api` fungují dál, stačí změnit adresu a klíč.
+Starší scénáře s `GET /api` fungují dál, stačí změnit adresu a klíč.
 
 ### Zapier
 
-1. Přidejte akci **Webhooks by Zapier → Custom Request** (Webhooks jsou v Zapieru placená funkce).
+1. Přidejte akci **Webhooks by Zapier → Custom Request** (Webhooks jsou v Zapieru placená funkce).
 2. **Method:** `POST`, **URL:** `https://<váš-server>/v1/decline`.
 3. **Data:** `{"names":[{"name":"<pole se jménem>"}],"case":5}`.
 4. **Headers:** `Authorization: Bearer <klíč>` a `Content-Type: application/json`.
@@ -294,7 +308,7 @@ Starší scénáře s `GET /api` fungují dál, stačí změnit adresu a klíč.
 
 ### Google Tabulky (Apps Script)
 
-V tabulce otevřete **Rozšíření → Apps Script**, vložte kód a v **Nastavení projektu → Vlastnosti skriptu** přidejte `PADOMAT_KLIC`. Do buňky pak napište `=OSLOVENI(A2:A100)`; celý rozsah se pošle jedním požadavkem (nejvýš 500 jmen).
+V tabulce otevřete **Rozšíření → Apps Script**, vložte kód a v **Nastavení projektu → Vlastnosti skriptu** přidejte `PADOMAT_KLIC`. Do buňky pak napište `=OSLOVENI(A2:A100)`; celý rozsah se pošle jedním požadavkem (nejvýš 500 jmen).
 
 ```js
 function OSLOVENI(jmena) {
@@ -316,13 +330,15 @@ function OSLOVENI(jmena) {
 
 ### CSV z Excelu nebo CRM
 
-Na webu v části **Celý seznam najednou** nahrajte CSV (UTF-8 i windows-1250), vyberte sloupec se jménem a stáhněte soubor s doplněným oslovením, rodem a sloupcem `ke kontrole`. Soubor zůstává v prohlížeči, na server jdou jen jména.
+Na webu v části **Celý seznam najednou** nahrajte CSV (UTF-8 i windows-1250), vyberte sloupec se jménem a stáhněte soubor s doplněným oslovením, rodem a sloupcem `ke kontrole`. Soubor zůstává v prohlížeči, na server jdou jen jména.
 
 ---
 
-## 7. Knihovna `@padomat/core` a CLI
+## 7. Knihovna `@padomat/core` a CLI
 
-### Přímé použití v kódu (bez HTTP serveru)
+### Přímé použití v kódu (bez HTTP serveru)
+
+Balíčky zatím nejsou na npm. Přidejte je ze sestaveného repozitáře: `npm install ../Padomat/packages/core`.
 
 ```ts
 import { decline, PadomatEngine, MemoryNameStore } from '@padomat/core';
@@ -341,14 +357,39 @@ const all = await engine.declineAllCases({ name: 'Jana Nováková' });
 
 ### Přehled příkazů CLI
 
+Příkaz `padomat` zpřístupníte v repozitáři po `npm run build` příkazem `npm link -w @padomat/cli`. Bez něj pište `node packages/cli/dist/index.js`.
+
 | Příkaz | Popis |
 |---|---|
 | `padomat "Tomáš Dvořák" --pad 5` | Vypíše 5. pád (`pane Dvořáku`). |
 | `padomat "Jana Nováková" --all` | Vypíše tabulku všech 7 pádů. |
 | `padomat "Alex Novák" --pohlavi m` | Vynutí mužský rod (`pane Nováku`). |
 | `padomat serve` | Spustí lokální HTTP server + webové Hřiště na `127.0.0.1:8787`. |
-| `padomat import data/names/seed-cs.jsonl` | Naimportuje ověřený slovník do lokální SQLite databáze. |
+| `padomat import data/names` | Naimportuje slovník do lokální SQLite databáze. Přijme složku i jeden soubor JSONL. |
 | `padomat export --status verified` | Exportuje ověřené tvary ve formátu JSONL. |
 | `padomat review` | Interaktivně projde frontu tvarů čekajících na schválení. |
 | `padomat warmup jmena.txt` | Předehřeje úložiště ze seznamu jmen (jedno na řádek). |
 | `padomat clear-cache` | Smaže automaticky nacachované záznamy z pravidel (zachová `seed` a `verified`). |
+
+Databáze je výchozí v `~/.padomat/padomat.sqlite`. Jinou zvolíte proměnnou `PADOMAT_DB_PATH` nebo volbou `--db`.
+
+---
+
+## 8. Kontrola nejistých jmen — `/v1/review`
+
+Tvary od jazykového modelu a nepotvrzené záznamy slovníku čekají na schválení. Pohodlně je projdete na stránce `/kontrola`, nebo přes API. Obojí je k dispozici u `padomat serve` a v serverless nasazení s Postgresem a `AUTH_MODE=static-key`. Jinde vrací `404`.
+
+```bash
+# Co čeká na kontrolu (limit 1 až 100, další stránka přes after=<id posledního záznamu>)
+curl -H "Authorization: Bearer <klíč>" "http://127.0.0.1:8787/v1/review?limit=50"
+
+# Potvrzení tvarů
+curl -X POST "http://127.0.0.1:8787/v1/review/<id>" \
+  -H "Authorization: Bearer <klíč>" \
+  -H "content-type: application/json" \
+  -d '{"status":"verified"}'
+```
+
+- `status` je `verified` (potvrdit) nebo `rejected` (zamítnout).
+- Opravené tvary pošlete spolu s potvrzením: `"forms": {"1": "…", "2": "…", …, "7": "…"}`, vždy všech sedm.
+- Chyby: `400` neplatné tvary, `401` klíč, `404` neznámý záznam, `415` chybí `content-type: application/json`.

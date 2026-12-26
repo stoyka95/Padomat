@@ -1,4 +1,4 @@
-# Nasazení, cachování a provozní návody — Pádomat
+# Nasazení, cachování a provozní návody — Pádomat
 
 Praktický průvodce nasazením Pádomatu na vlastní VPS s doménou a HTTPS, na Supabase, PaaS platformy (Coolify, Railway, Fly.io, Render), Cloudflare Workers i pro lokální provoz a efektivní cachování.
 
@@ -20,7 +20,7 @@ Praktický průvodce nasazením Pádomatu na vlastní VPS s doménou a HTTPS, 
 
 ## 1. VPS + vlastní doména + automatické HTTPS (Docker + Caddy)
 
-Nejjednodušší produkční varianta pro vlastní server (Hetzner, Wedos, Contabo, DigitalOcean, VPS Centrum…). Stačí 512 MB RAM a 1 vCPU.
+Nejjednodušší produkční varianta pro vlastní server (Hetzner, Wedos, Contabo, DigitalOcean, VPS Centrum…). Běžící server zabere kolem 100 MB paměti, kvůli sestavení obrazu ale počítejte aspoň s 1 GB.
 
 ### Krok 1: DNS záznam domény
 
@@ -30,7 +30,7 @@ U registrátora domény nastavte `A` záznam (případně `AAAA` pro IPv6):
 api.vasedomena.cz   A   <IP_ADRESA_VASEHO_VPS>
 ```
 
-### Krok 2: Stažení a konfigurace na VPS
+### Krok 2: Stažení a konfigurace na VPS
 
 ```bash
 git clone https://github.com/stoyka95/Padomat.git /opt/padomat
@@ -54,10 +54,10 @@ V repozitáři je připravený [docker-compose.yml](../docker-compose.yml). Spu
 docker compose up -d --build
 ```
 
-Naimportujte ověřený seed slovník do persistentního volume:
+Naimportujte slovník do trvalého úložiště:
 
 ```bash
-docker compose exec padomat node packages/cli/dist/index.js import data/names/seed-cs.jsonl
+docker compose exec padomat node packages/cli/dist/index.js import data/names
 ```
 
 ### Krok 4: HTTPS přes Caddy (automatický Let's Encrypt certifikát)
@@ -69,12 +69,8 @@ api.vasedomena.cz {
     encode zstd gzip
     reverse_proxy 127.0.0.1:8787
 
-    # Bezpečnostní hlavičky
-    header {
-        Strict-Transport-Security "max-age=31536000; includeSubDomains"
-        X-Content-Type-Options "nosniff"
-        X-Frame-Options "DENY"
-    }
+    # Ostatní bezpečnostní hlavičky posílá Pádomat sám
+    header Strict-Transport-Security "max-age=31536000"
 
     # DŮLEŽITÉ: nelogovat query string (obsahuje legacy parametr ?klic=...)
     log {
@@ -110,13 +106,21 @@ curl -H "Authorization: Bearer vas-silny-nahodny-klic" \
 
 ## 2. VPS bez Dockeru (Node.js 22 + systemd + Nginx)
 
-Pokud nechcete Docker, stačí Node.js ≥ 22.5:
+Pokud nechcete Docker, stačí Node.js 22.13 nebo novější (starší 22.x neumí vestavěné SQLite bez přepínače):
 
 ```bash
+sudo git clone https://github.com/stoyka95/Padomat.git /opt/padomat
+sudo chown -R "$USER" /opt/padomat
 cd /opt/padomat
 npm ci
 npm run build
-node packages/cli/dist/index.js import data/names/seed-cs.jsonl --db /var/lib/padomat/padomat.sqlite
+
+# Složka s databází patří uživateli, pod kterým server poběží
+sudo install -d -o www-data -g www-data /var/lib/padomat
+sudo -u www-data node packages/cli/dist/index.js import data/names --db /var/lib/padomat/padomat.sqlite
+
+# Klíč k API, čitelný jen pro správce
+echo "PADOMAT_API_KEY=$(openssl rand -hex 24)" | sudo install -m 600 /dev/stdin /etc/padomat.env
 ```
 
 Vytvořte `/etc/systemd/system/padomat.service`:
@@ -145,7 +149,6 @@ WantedBy=multi-user.target
 ```
 
 ```bash
-sudo mkdir -p /var/lib/padomat && sudo chown www-data:www-data /var/lib/padomat
 sudo systemctl daemon-reload
 sudo systemctl enable --now padomat
 ```
@@ -158,33 +161,11 @@ V Nginxu přesměrujte `https://api.vasedomena.cz` na `http://127.0.0.1:8787` a
 
 Pádomat obsahuje čistě web-standardní jádro `@padomat/core`, Postgres úložiště `@padomat/store-postgres` a obal `@padomat/edge-supabase`.
 
-### Krok 1: Databázové schéma v Supabase SQL Editoru
+### Krok 1: Databázové schéma v Supabase SQL Editoru
 
-Spusťte SQL z `POSTGRES_SCHEMA_SQL` (definované v [packages/store-postgres/src/index.ts](../packages/store-postgres/src/index.ts)):
+Spusťte obsah souboru [postgres-schema.sql](postgres-schema.sql):
 
-```sql
-CREATE TABLE IF NOT EXISTS name_tokens (
-  id            TEXT PRIMARY KEY,
-  token_norm    TEXT NOT NULL,
-  kind          TEXT NOT NULL CHECK (kind IN ('first', 'last')),
-  gender        TEXT NOT NULL CHECK (gender IN ('m', 'f', 'fm')),
-  forms         JSONB NOT NULL,
-  possessive    JSONB,
-  source        TEXT NOT NULL CHECK (source IN ('seed', 'rules', 'llm', 'manual')),
-  confidence    NUMERIC NOT NULL,
-  status        TEXT NOT NULL DEFAULT 'auto'
-                CHECK (status IN ('auto', 'review', 'verified', 'rejected')),
-  llm_provider  TEXT,
-  llm_model     TEXT,
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (token_norm, kind, gender)
-);
-
-CREATE INDEX IF NOT EXISTS idx_name_tokens_status ON name_tokens (status, id);
--- Bez RLS by tabulku mohl číst i měnit kdokoli s veřejným klíčem anon
-ALTER TABLE name_tokens ENABLE ROW LEVEL SECURITY;
-```
+Soubor vytvoří tabulku `name_tokens` a zapne na ní Row Level Security. Bez RLS by ji mohl číst i měnit kdokoli s veřejným klíčem `anon`.
 
 ### Krok 2: Supabase Secrets
 
@@ -192,21 +173,32 @@ ALTER TABLE name_tokens ENABLE ROW LEVEL SECURITY;
 supabase secrets set AUTH_MODE=static-key
 supabase secrets set PADOMAT_API_KEY="vas-silny-klic"
 # Volitelně LLM fallback (Gemini, Anthropic, OpenAI, OpenRouter, openai-compatible):
-# supabase secrets set PADOMAT_LLM_PROVIDER=openrouter PADOMAT_LLM_MODEL=google/gemini-2.0-flash-001 PADOMAT_LLM_API_KEY="sk-or-v1-..."
+# supabase secrets set PADOMAT_LLM_PROVIDER=openrouter PADOMAT_LLM_MODEL=google/gemini-3.6-flash PADOMAT_LLM_API_KEY="sk-or-v1-..."
 ```
 
-### Krok 3: Edge Function (`supabase/functions/padomat/index.ts`)
+### Krok 3: Zabalení Pádomatu do jednoho souboru
+
+Balíčky nejsou na npm, proto je do funkce přidáte jako jeden soubor. V repozitáři Pádomatu po `npm install` a `npm run build` spusťte (cestu upravte podle svého projektu Supabase):
+
+```bash
+npx esbuild packages/edge-supabase/dist/index.js --bundle --format=esm --platform=node \
+  --outfile=../muj-projekt/supabase/functions/padomat/padomat.js
+```
+
+### Krok 4: Edge Function (`supabase/functions/padomat/index.ts`)
 
 ```ts
-import { createSupabaseHandler } from '@padomat/edge-supabase';
+import { Pool } from 'npm:pg@8';
+import { createSupabaseHandler } from './padomat.js';
 
-const handler = createSupabaseHandler({
-  // Volitelně předejte pg executor připojený na Supabase Postgres (Pool/Client)
+// SUPABASE_DB_URL doplňuje Supabase samo
+const pool = new Pool({ connectionString: Deno.env.get('SUPABASE_DB_URL'), max: 3 });
+
+Deno.serve(createSupabaseHandler({
+  pg: pool,
   env: Deno.env.toObject(),
   basePath: '/padomat', // Supabase předává v cestě i název funkce
-});
-
-Deno.serve(handler);
+}));
 ```
 
 Nasazení:
@@ -217,6 +209,8 @@ supabase functions deploy padomat --no-verify-jwt
 
 *(Přepínač `--no-verify-jwt` je nutný, pokud chcete volat i legacy `GET /api?klic=…` nebo vlastní Bearer klíč mimo Supabase Auth.)*
 
+API pak běží na `https://<projekt>.supabase.co/functions/v1/padomat/v1/decline`. Webové hřiště a `/kontrola` na výchozí adrese Supabase nefungují, protože HTML tam posílá jako prostý text. Potřebujete-li je, použijte vlastní doménu nebo Vercel.
+
 ---
 
 ## 4. Další platformy, kam Pádomat patří
@@ -224,46 +218,48 @@ supabase functions deploy padomat --no-verify-jwt
 | Platforma | Proč dává smysl | Jak nasadit |
 |---|---|---|
 | **Coolify / Dokploy** *(self-hosted PaaS)* | 1-klik nasazení z GitHubu, automatické HTTPS i zálohy | Přidejte GitHub repozitář, build pack = **Dockerfile**, nastavte `AUTH_MODE=static-key`, `PADOMAT_API_KEY`, připojte volume na `/data`. |
-| **Railway / Render / Fly.io** | Rychlý cloud bez správy Linuxu | Připojte repozitář (použije `Dockerfile`), přidejte Persistent Disk na `/data` pro SQLite (nebo Postgres add-on). |
-| **Cloudflare Workers** | Extrémně nízká latence po celém světě, bez serveru | Použijte přímo `createApp` z `@padomat/server` + `PadomatEngine` z `@padomat/core` (0 Node závislostí, čisté webové standardy). |
-| **Vlastní Node / Next.js / NestJS backend** | Nulová síťová latence (< 1 ms) | Importujte přímo `import { decline } from '@padomat/core'` — nepotřebujete ani samostatný HTTP server. |
+| **Railway / Render / Fly.io** | Rychlý cloud bez správy Linuxu | Připojte repozitář (použije `Dockerfile`), nastavte `PADOMAT_API_KEY` a přidejte trvalý disk na `/data`. `padomat serve` ukládá jen do SQLite, Postgres používá pouze serverless varianta. |
+| **Cloudflare Workers** | Bez serveru, blízko uživatelům | `@padomat/core` používá jen webové standardy. Balíček `@padomat/server` importuje i adaptér pro Node.js, proto zapněte `nodejs_compat`. Tuhle variantu jsme zatím nezkoušeli. |
+| **Vlastní Node / Next.js / NestJS backend** | Žádné síťové volání | Přidejte balíček ze sestaveného repozitáře (`npm install ../Padomat/packages/core`) a importujte `decline` z `@padomat/core`. HTTP server nepotřebujete. |
 | **100 % offline firemní intranet + Ollama** | Žádná data neopouštějí firemní síť (striktní GDPR) | Spusťte lokálně Ollama (`qwen2.5:7b`) a nastavte `PADOMAT_LLM_PROVIDER=openai-compatible` + `PADOMAT_LLM_BASE_URL=http://127.0.0.1:11434/v1`. |
 
 ### Vercel
 
-Repozitář obsahuje `api/index.ts` (serverless funkce) a `vercel.json`. Propojte repozitář s projektem na Vercelu, framework nechte na „Other“ a nastavte proměnné prostředí:
+Repozitář obsahuje `api/index.ts` (serverless funkce) a `vercel.json`. Propojte repozitář s projektem na Vercelu, framework nechte na „Other“ a nastavte proměnné prostředí:
 
 | Proměnná | Hodnota |
 |---|---|
 | `AUTH_MODE` | `static-key` |
 | `PADOMAT_API_KEY` | silný náhodný klíč (`openssl rand -hex 24`), určený pro volající API |
-| `PADOMAT_PUBLIC_PLAYGROUND` | `true` = hřiště na webu funguje bez klíče (jen pravidla a slovník, bez LLM, s limity). Výchozí je vypnuto. |
+| `PADOMAT_PUBLIC_PLAYGROUND` | `true` = hřiště na webu funguje bez klíče (jen pravidla a slovník, bez LLM, s limity). Výchozí je vypnuto. |
 | `PADOMAT_PLAYGROUND_RATE_LIMIT` | volitelně, požadavků za minutu na klienta (výchozí 120) |
-| `PADOMAT_LLM_PROVIDER`, `PADOMAT_LLM_MODEL`, `PADOMAT_LLM_API_KEY` | volitelný LLM. Při chybné konfiguraci (např. chybí klíč) služba běží dál bez LLM a důvod zapíše do logu. |
+| `PADOMAT_LLM_PROVIDER`, `PADOMAT_LLM_MODEL`, `PADOMAT_LLM_API_KEY` | volitelný LLM. Při chybné konfiguraci (např. chybí klíč) služba běží dál bez LLM a důvod zapíše do logu. |
 
-Úložiště je na Vercelu jen v paměti a po studeném startu se předvyplní ze všech souborů `data/names/*.jsonl`. Naučená jména se tedy neuchovají, dokud nepřipojíte databázi.
+Úložiště je na Vercelu jen v paměti a po studeném startu se předvyplní ze všech souborů `data/names/*.jsonl`. Naučená jména se tedy neuchovají, dokud nepřipojíte databázi.
 
-**Trvalé úložiště (doporučeno).** V projektu na Vercelu otevřete **Storage → Create Database → Neon** a databázi propojte s projektem. Vercel sám doplní `DATABASE_URL`. Pak přidejte:
+**Trvalé úložiště (doporučeno).** V projektu na Vercelu otevřete **Storage → Create Database → Neon** a databázi propojte s projektem. Vercel sám doplní `DATABASE_URL`. Pak přidejte:
 
 | Proměnná | Hodnota |
 |---|---|
 | `DATABASE_URL` | libovolný Postgres (Neon, Supabase, vlastní). Stačí i `POSTGRES_URL`. |
 | `PADOMAT_DB_MIGRATE` | `true` = při startu vytvoří chybějící tabulky. Bez ní spusťte [postgres-schema.sql](postgres-schema.sql) ručně. |
 
-Po novém nasazení se jména z pravidel a LLM ukládají natrvalo a na `/kontrola` je můžete potvrzovat a opravovat (přihlášení klíčem `PADOMAT_API_KEY`). Při výpadku databáze služba odpovídá ze slovníku a pravidel.
+Po novém nasazení se jména z pravidel a LLM ukládají natrvalo a na `/kontrola` je můžete potvrzovat a opravovat (přihlášení klíčem `PADOMAT_API_KEY`). Při výpadku databáze služba odpovídá ze slovníku a pravidel.
 
 ---
 
-## 5. Napojení do automatizací a CRM
+## 5. Napojení do automatizací a CRM
 
-- **Make.com:** modul **HTTP → Make a request** (`GET /api` nebo `POST /v1/decline`). Při migraci ze starších scénářů stačí změnit URL a klíč.
+- **Make.com:** modul **HTTP → Make a request** (`GET /api` nebo `POST /v1/decline`), [krok za krokem](API.md#makecom). Při migraci ze starších scénářů stačí změnit URL a klíč.
+- **Zapier:** akce **Webhooks by Zapier → Custom Request**, [krok za krokem](API.md#zapier).
+- **Jednorázově z Excelu:** na webu Pádomatu nahrajte CSV a stáhněte ho s doplněným oslovením.
 - **n8n:** uzel **HTTP Request** → metoda `POST`, URL `https://api.vasedomena.cz/v1/decline`, autentizace Header Auth (`Authorization: Bearer <klíč>`). Pro zpracování 100 kontaktů najednou pošlete pole v jednom dotazu.
 - **CRM (Creatio, Raynet, HubSpot, Pipedrive, eWay-CRM):** volejte Pádomat **jednou při založení nebo úpravě kontaktu** a výsledek uložte do vlastního pole `Oslovení (5. pád)` přímo v CRM. Při rozesílání e-mailů už pak API nemusíte volat opakovaně.
 - **Google Sheets / Excel:** přes Google Apps Script (viz [docs/API.md](API.md#google-tabulky-apps-script)) nebo Power Query (`Web.Contents`).
 
 ---
 
-## 6. Cachování, výkon a úspora nákladů
+## 6. Cachování, výkon a úspora nákladů
 
 Pádomat je navržený tak, aby byl rychlý a levný i při desetitisících dotazů denně. Správné cachování funguje ve **4 vrstvách**:
 
@@ -281,7 +277,7 @@ node packages/cli/dist/index.js warmup seznam-jmen.txt
 node packages/cli/dist/index.js review
 ```
 
-V době ostré rozesílky pak 99 % dotazů skončí v lokální databázi pod 5 ms bez jediného volání LLM.
+V době ostré rozesílky se pak tato jména čtou rovnou z lokální databáze, bez volání LLM. Frontu můžete projít i v prohlížeči na `/kontrola`.
 
 ### Vrstva 3: Cache na straně CRM / aplikace (největší úspora)
 - Skloňování jména je deterministické — jednou vypočítané oslovení uložte přímo ke kontaktu do databáze/CRM (`salutation_vocative`, `salutation_source`, `salutation_updated_at`).
@@ -302,10 +298,10 @@ node packages/cli/dist/index.js clear-cache
 
 ## 7. Jak Pádomat používat nejlépe
 
-1. **Vždy posílejte rod, pokud ho znáte.** Máte v CRM pole `Pohlaví` / `Oslovení`? Pošlete `gender: "m" | "f"` (nebo `pohlavi=2|1`). U cizích a obourodých jmen (*Alex*, *Nikola*, *Saša*, *Kim*) to okamžitě zvedne přesnost na téměř 100 %.
+1. **Vždy posílejte rod, pokud ho znáte.** Máte v CRM pole `Pohlaví` / `Oslovení`? Pošlete `gender: "m" | "f"` (nebo `pohlavi=2|1`). U cizích a obourodých jmen (*Alex*, *Nikola*, *Saša*, *Kim*) tím odpadne hlavní zdroj nejistoty.
 2. **Dávkujte (batching).** Místo 200 samostatných HTTP požadavků pošlete 1 požadavek `POST /v1/decline` s polem 200 jmen (limit je 500 jmen na request).
 3. **Respektujte neutrální oslovení.** Když `source === "neutral"`, zobrazte v e-mailu bezpečný pozdrav (např. `Dobrý den,`) místo riskantního oslovení — vyhnete se trapným chybám u zákazníků.
-4. **Hlídání kvality přes `needs_review`.** Pokud zapnete LLM fallback, pravidelně projděte frontu (`padomat review`). Schválené tvary přejdou do `verified` a už nikdy nebudou znovu volat LLM.
+4. **Hlídání kvality přes `needs_review`.** Pokud zapnete LLM fallback, pravidelně projděte frontu (`/kontrola` nebo `padomat review`). Schválené tvary přejdou do `verified` a už nikdy nebudou znovu volat LLM.
 5. **Sdílejte vlastní slovník.** Ověřené tvary můžete kdykoli vyexportovat a zálohovat:
    ```bash
    node packages/cli/dist/index.js export --status verified > zaloha-slovniku.jsonl
@@ -313,7 +309,7 @@ node packages/cli/dist/index.js clear-cache
 
 ---
 
-## 8. Bezpečnost, zálohování a GDPR
+## 8. Bezpečnost, zálohování a GDPR
 
 - **Nikdy nespouštějte `AUTH_MODE=none` na veřejné IP (`0.0.0.0`).** Server tuto konfiguraci sám odmítne spustit.
 - **Maskujte logy proxy.** V Caddy/Nginxu nikdy nelogujte parametry `klic` ani `jmeno`.
@@ -328,5 +324,6 @@ node packages/cli/dist/index.js clear-cache
   git pull
   docker compose up -d --build
   docker compose exec padomat node packages/cli/dist/index.js clear-cache
-  docker compose exec padomat node packages/cli/dist/index.js import data/names/seed-cs.jsonl
+  docker compose exec padomat node packages/cli/dist/index.js import data/names
   ```
+  Import zachová vaše potvrzení a zamítnutí nejistých jmen. Přepíše ale vlastní opravy u jmen, která už slovník obsahuje jako ověřená, proto si je předem uložte příkazem `export --status verified`.

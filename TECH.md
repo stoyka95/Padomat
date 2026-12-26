@@ -266,7 +266,7 @@ Zapíná se předáním `reviewStore` do `createApp`. `padomat serve` ji má vž
 
 1. **Normalizace.** Ořezání mezer, Unicode NFC, odstranění závorek a šumu, zachování diakritiky.
 2. **Osoba vs. firma.** Pravidla (s. r. o., a. s., spol., číslice, zavináč). Nejasné případy do LLM klasifikace, nebo neutrální oslovení. Číslice a zavináč znamenají chybu 7.
-3. **Tokenizace a tituly.** Oddělení titulů a hodností před i za jménem. Seznam titulů v `data/titles`.
+3. **Tokenizace a tituly.** Oddělení titulů a hodností před i za jménem. Seznam titulů v `packages/core/src/titles.ts`.
 4. **Role tokenů.** Křestní jméno, příjmení, případně pořadí „Dvořák Tomáš“.
 5. **Rod.** Priorita: parametr `pohlavi`, titul, křestní jméno, tvar příjmení (-ová). Při nejistotě `fm`.
 6. **Úložiště a slovník.** `NameStore.getTokens`. Stav `verified` má přednost před `auto`.
