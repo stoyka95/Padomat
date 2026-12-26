@@ -91,6 +91,8 @@ interface Hooks {
 
 Všechny implementace `NameStore` musí projít stejnou sadou **kontraktních testů** (`packages/core/test/store-contract`). Přidání nového úložiště znamená jen spustit ji.
 
+`LayeredNameStore` skládá zapisovatelné úložiště nad slovník jen pro čtení (např. Postgres nad seedem z balíčku). Čte se přednostně z horní vrstvy, ale nepotvrzený tvar nepřekryje ověřený a zamítnutí skryje i záznam ze slovníku. Když horní vrstva neodpovídá, odpovídá slovník.
+
 Výchozí `Hooks` v lokálním režimu: `AUTH_MODE=none` (jen `localhost`) nebo `AUTH_MODE=static-key` (jeden klíč z prostředí). Multi-tenant a kredity dodává pouze hostovaná vrstva.
 
 ## 3. Režimy provozu
@@ -251,6 +253,14 @@ Volitelný endpoint pro webové hřiště, který nevyžaduje klíč. Je **ve v�
 - Limity: nejvýše 20 jmen na požadavek, nejvýše 100 znaků na jméno, tělo do 16 kB. Překročení vrací `413`.
 - Omezení počtu požadavků na klienta (podle `x-real-ip` / `x-forwarded-for`), výchozí 120 za minutu, nastavitelné `PADOMAT_PLAYGROUND_RATE_LIMIT`. Při překročení `429` s hlavičkou `Retry-After`. Počítá se v paměti jedné instance, v serverless prostředí jde tedy o best effort ochranu, ne o tvrdý limit.
 - `GET /api` a `POST /v1/decline` zůstávají chráněné klíčem. Hřiště bez zadaného klíče volá `/playground/decline`, se zadaným klíčem volá `/v1/decline`.
+
+### 4.5 Kontrola nejistých jmen (`/kontrola`, `/v1/review`)
+
+Zapíná se předáním `reviewStore` do `createApp`. `padomat serve` ji má vždy, obal `edge-supabase` jen s Postgresem a `AUTH_MODE=static-key`. Kdo projde `hooks.authenticate`, může měnit slovník, proto patří jen do nasazení s jedním vlastníkem.
+
+- `GET /kontrola` – stránka pro potvrzení, opravu a zamítnutí tvarů.
+- `GET /v1/review?limit=50&after=<id>` – `{ "items": [{ id, token, kind, gender, forms, source, confidence }] }`.
+- `POST /v1/review/:id` – `{ "status": "verified" | "rejected", "forms"?: { "1": …, "7": … } }`. Vyžaduje `content-type: application/json`. Chyby: `400` neplatné tvary, `401` klíč, `404` neznámý záznam, `415` jiný typ obsahu.
 
 ## 5. Pipeline zpracování jednoho jména
 
@@ -451,7 +461,7 @@ Chybně vrácený tvar je horší než neutrální oslovení. Práh `x-min-jisto
 - **Lokální režim:** server poslouchá výchozně jen na `127.0.0.1`. Vystavení do sítě vyžaduje explicitní nastavení a `static-key`.
 - **Hostovaná vrstva:** klíče jen jako hash, rate limit na klíč, limity velikosti vstupu, CORS jen na vlastní domény. Parametr `klic` se v logech maskuje.
 - **Žádná jména v běžných logech.** Ladicí vzorky jsou vypnuté a časově omezené.
-- **Hlavičky:** odpovědi se jmény mají `Cache-Control: no-store`. Hřiště má přísnou CSP a nenačítá nic z cizích domén, písma Geist jsou součástí balíčku `server`.
+- **Hlavičky:** odpovědi se jmény mají `Cache-Control: no-store`. Hřiště má přísnou CSP a nenačítá nic z cizích domén, písma (Titan One a DM Sans, OFL) jsou součástí balíčku `server`.
 - **Supabase:** tabulky mají zapnuté RLS, jinak by byly čitelné přes veřejný klíč `anon`.
 - **Chybná konfigurace LLM** v obalu `edge-supabase` službu neshodí: zapíše se do logu a běží jen pravidla a slovník.
 - **Tajemství** jen v prostředí a ve správci tajemství. Nikdy ne v repozitáři ani ve frontendu.

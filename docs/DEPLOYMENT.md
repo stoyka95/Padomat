@@ -241,7 +241,16 @@ Repozitář obsahuje `api/index.ts` (serverless funkce) a `vercel.json`. Propojt
 | `PADOMAT_PLAYGROUND_RATE_LIMIT` | volitelně, požadavků za minutu na klienta (výchozí 120) |
 | `PADOMAT_LLM_PROVIDER`, `PADOMAT_LLM_MODEL`, `PADOMAT_LLM_API_KEY` | volitelný LLM. Při chybné konfiguraci (např. chybí klíč) služba běží dál bez LLM a důvod zapíše do logu. |
 
-Úložiště je na Vercelu jen v paměti a po studeném startu se předvyplní ze všech souborů `data/names/*.jsonl`. Naučená jména se tedy neuchovají. Pro trvalé úložiště předejte Postgres přes `pg` v `createSupabaseHandler`.
+Úložiště je na Vercelu jen v paměti a po studeném startu se předvyplní ze všech souborů `data/names/*.jsonl`. Naučená jména se tedy neuchovají, dokud nepřipojíte databázi.
+
+**Trvalé úložiště (doporučeno).** V projektu na Vercelu otevřete **Storage → Create Database → Neon** a databázi propojte s projektem. Vercel sám doplní `DATABASE_URL`. Pak přidejte:
+
+| Proměnná | Hodnota |
+|---|---|
+| `DATABASE_URL` | libovolný Postgres (Neon, Supabase, vlastní). Stačí i `POSTGRES_URL`. |
+| `PADOMAT_DB_MIGRATE` | `true` = při startu vytvoří chybějící tabulky. Bez ní spusťte [postgres-schema.sql](postgres-schema.sql) ručně. |
+
+Po novém nasazení se jména z pravidel a LLM ukládají natrvalo a na `/kontrola` je můžete potvrzovat a opravovat (přihlášení klíčem `PADOMAT_API_KEY`). Při výpadku databáze služba odpovídá ze slovníku a pravidel.
 
 ---
 
@@ -250,7 +259,7 @@ Repozitář obsahuje `api/index.ts` (serverless funkce) a `vercel.json`. Propojt
 - **Make.com:** modul **HTTP → Make a request** (`GET /api` nebo `POST /v1/decline`). Při migraci ze starších scénářů stačí změnit URL a klíč.
 - **n8n:** uzel **HTTP Request** → metoda `POST`, URL `https://api.vasedomena.cz/v1/decline`, autentizace Header Auth (`Authorization: Bearer <klíč>`). Pro zpracování 100 kontaktů najednou pošlete pole v jednom dotazu.
 - **CRM (Creatio, Raynet, HubSpot, Pipedrive, eWay-CRM):** volejte Pádomat **jednou při založení nebo úpravě kontaktu** a výsledek uložte do vlastního pole `Oslovení (5. pád)` přímo v CRM. Při rozesílání e-mailů už pak API nemusíte volat opakovaně.
-- **Google Sheets / Excel:** přes Google Apps Script (viz [docs/API.md](API.md#google-apps-script)) nebo Power Query (`Web.Contents`).
+- **Google Sheets / Excel:** přes Google Apps Script (viz [docs/API.md](API.md#google-tabulky-apps-script)) nebo Power Query (`Web.Contents`).
 
 ---
 
