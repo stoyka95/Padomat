@@ -37,6 +37,20 @@ export function isMasculineAdjectivalSurname(token: string): boolean {
   return norm.length >= 4 && norm.endsWith('ý');
 }
 
+const FEMININE_FIRST_NAME_SUFFIXES = [
+  'anna', 'iana', 'yana', 'jana', 'ina', 'yna',
+  'ella', 'ela', 'etta', 'eta', 'issa', 'isa',
+  'slava', 'mila', 'mira', 'iya', 'ija', 'iia',
+  'inka', 'enka', 'uška', 'uska',
+] as const;
+
+/** Unambiguously feminine first-name suffixes across Czech/Slavic/European languages (after dictionary lookup). */
+function hasFeminineFirstNameSuffix(token: string): boolean {
+  const norm = normalizeToken(token);
+  if (norm.length < 5) return false;
+  return FEMININE_FIRST_NAME_SUFFIXES.some((sfx) => norm.endsWith(sfx));
+}
+
 export function parseName(
   raw: string,
   explicitGender?: Gender | null,
@@ -161,11 +175,13 @@ export function parseName(
       genderConfidence = 0.45;
     } else if (firstName) {
       // Unknown first name: accuracy over coverage!
-      // Many foreign male names end in -a (Mykola, Nikita, Joshua, Attila, Mustafa, Luka),
-      // so an unknown -a first name without a feminine surname must stay low-confidence (< 0.8)
-      // rather than risking misgendering as female.
+      // Recognize unambiguously feminine European/Slavic suffixes (-anna, -iana, -ina, -ella, -slava, -mila, -iya...),
+      // while keeping generic unknown -a names low-confidence (< 0.8) so foreign male -a names are never misgendered.
       const fn = normalizeToken(firstName);
-      if (fn.endsWith('a')) {
+      if (hasFeminineFirstNameSuffix(fn)) {
+        gender = 'f';
+        genderConfidence = 0.88;
+      } else if (fn.endsWith('a')) {
         gender = 'fm';
         genderConfidence = 0.55;
       } else if (fn.endsWith('ie') || fn.endsWith('e') || fn.endsWith('y') || fn.endsWith('i')) {

@@ -72,7 +72,7 @@ function dropMobileE(low: string): { stem: string; dropped: boolean } {
       return { stem: `${low.slice(0, -2)}k`, dropped: true };
     }
   }
-  if (low.length >= 4 && (low.endsWith('vel') || low.endsWith('rel'))) {
+  if (low.length >= 4 && (low.endsWith('vel') || low.endsWith('rel') || low.endsWith('zel'))) {
     return { stem: `${low.slice(0, -2)}l`, dropped: true };
   }
   return { stem: low, dropped: false };
@@ -229,6 +229,20 @@ function declineFemale(raw: string, kind: TokenKind): RuleResult {
 function declineMale(raw: string, kind: TokenKind): RuleResult {
   const low = raw.normalize('NFC').toLowerCase();
 
+  // 0. Uninflected Czech/Slovak frozen surnames (ÚJČ ?id=700, ?id=703, ?id=322):
+  //    -ých (Malých, Černých), -ů (Janů, Petrů), Slovak -ovie (Matejovie)
+  if (
+    kind === 'last' &&
+    ((low.length >= 4 && low.endsWith('ých')) ||
+      (low.length >= 3 && low.endsWith('ů')) ||
+      (low.length >= 6 && low.endsWith('ovie')))
+  ) {
+    return {
+      forms: applyCaseToForms(raw, makeUnchangedForms(low)),
+      confidence: 0.95,
+    };
+  }
+
   // 1. Masculine Czech hard adjectival (-ý: Novotný, Veselý, Pokorný)
   if (low.endsWith('ý')) {
     const stem = low.slice(0, -1);
@@ -244,6 +258,25 @@ function declineMale(raw: string, kind: TokenKind): RuleResult {
     return {
       forms: applyCaseToForms(raw, forms),
       confidence: 0.96,
+    };
+  }
+
+  // 1b. Polish / Slavic adjectival surnames (-ski, -cki, -dzki: Kowalski, Wiśniewski, Zielinski, Rakovski)
+  //     Per ÚJČ ?id=703, declined via hard adjectival pattern (mladý); no -ův possessive.
+  if (kind === 'last' && low.length >= 5 && (low.endsWith('ski') || low.endsWith('cki'))) {
+    const stem = low.slice(0, -1);
+    const forms: Forms = {
+      '1': low,
+      '2': `${stem}ého`,
+      '3': `${stem}ému`,
+      '4': `${stem}ého`,
+      '5': low,
+      '6': `${stem}ém`,
+      '7': `${stem}ým`,
+    };
+    return {
+      forms: applyCaseToForms(raw, forms),
+      confidence: 0.93,
     };
   }
 
@@ -302,10 +335,11 @@ function declineMale(raw: string, kind: TokenKind): RuleResult {
     };
   }
 
-  // 5. Masculine -e / -é (English silent -e like Moore, Stone, Wilde, Blake;
-  //    German/Italian/French -e/-é like Goethe, Lange, Krause, Dante, René).
-  //    In Czech, masculine surnames ending in -e / -é always keep nominative in vocative (5th case).
-  if (low.endsWith('e') || low.endsWith('é')) {
+  // 5. Masculine -e / -é / -ě (English silent -e like White, Moore, Stone;
+  //    German/Italian/French -e/-é like Goethe, Lange, Dante, René;
+  //    Czech -e/-ě like Nevole, Purkyně, Šebrle, Osolsobě).
+  //    Per ÚJČ ?id=322, 5th case (vocative) is always equal to nominative.
+  if (low.endsWith('e') || low.endsWith('é') || low.endsWith('ě')) {
     const forms: Forms = {
       '1': low,
       '2': `${low}ho`,
@@ -322,8 +356,8 @@ function declineMale(raw: string, kind: TokenKind): RuleResult {
   }
 
   // 6. Foreign vowel endings (-i, -y, -ó, -ú, -u)
-  //    Consonant + -i/-y/-ó/-ú (Rossi, Kowalski, Murphy, Kennedy, Nagy, Szabó) follow Czech adjectival declension.
-  //    Vowel + -y (Huxley, Murray, Gray) is ambiguous in Czech -> keep lower confidence so LLM fallback can assist.
+  //    Consonant + -i/-y/-ó/-ú (Rossi, Murphy, Kennedy, Nagy, Szabó) follow Czech adjectival declension.
+  //    Vowel + -y (Huxley, Murray, Gray) and -u are ambiguous -> lower confidence so LLM fallback can assist.
   if (endsWithAny(low, ['i', 'u', 'y', 'ó', 'ú'])) {
     const prev = low.length >= 2 ? low.charAt(low.length - 2) : '';
     const isDiphthongY = low.endsWith('y') && VOWELS.has(prev);
@@ -343,18 +377,40 @@ function declineMale(raw: string, kind: TokenKind): RuleResult {
     };
   }
 
+  // 6b. English -aw (Shaw, Law, Bradshaw -> ÚJČ ?id=324: Shawa, Shawovi, vocative = Shaw)
+  if (low.length >= 3 && low.endsWith('aw')) {
+    const forms: Forms = {
+      '1': low,
+      '2': `${low}a`,
+      '3': `${low}ovi`,
+      '4': `${low}a`,
+      '5': low,
+      '6': `${low}ovi`,
+      '7': `${low}em`,
+    };
+    return {
+      forms: applyCaseToForms(raw, forms),
+      confidence: 0.88,
+    };
+  }
+
   // 7. Masculine consonant-ending (pán / muž)
   const { stem } = dropMobileE(low);
   const lastChar = stem.charAt(stem.length - 1);
 
   // Foreign soft digraphs pronounced š/č/ž (German -sch, English -sh, Hungarian -cs/-zs, Polish -cz/-sz/-rz)
-  const isSoftDigraph = endsWithAny(stem, ['sch', 'sh', 'cs', 'zs', 'cz', 'sz', 'rz']);
+  // plus multi-syllable foreign/international -s/-z patterns (-is, -es, -as, -us, -os, -ms, -ns, -rs, -ls, -aus, -tz, -ez)
+  const isSoftDigraph = endsWithAny(stem, ['sch', 'sh', 'cs', 'zs', 'cz', 'sz', 'rz', 'tz']);
+  const isSoftForeignSOrZ =
+    low.length >= 4 &&
+    /(?:is|es|as|us|os|ms|ns|rs|ls|aus|ez)$/.test(low) &&
+    !low.endsWith('ss');
   const isCh = stem.endsWith('ch') && !stem.endsWith('sch');
   const isNonVelarH = stem.endsWith('th') || stem.endsWith('ph') || stem.endsWith('sh');
   const isVelar = isCh || (VELARS.has(lastChar) && !isNonVelarH);
-  const isSoft = SOFT_CONSONANTS.has(lastChar) || isSoftDigraph;
+  const isSoft = SOFT_CONSONANTS.has(lastChar) || isSoftDigraph || isSoftForeignSOrZ;
 
-  // Soft stem (vzor muž: Tomáš, Beneš, Ondřej, Matěj, Aleš, Lukáš, Kříž, Němec, Kovács, Bush, Bosch, Bartosz)
+  // Soft stem (vzor muž: Tomáš, Beneš, Ondřej, Matěj, Aleš, Lukáš, Kříž, Němec, Kovács, Bush, Williams, Davis, Kraus)
   if (isSoft) {
     const softStem =
       low.length >= 5 && low.endsWith('ec') && !VOWELS.has(low.charAt(low.length - 3))
@@ -373,7 +429,7 @@ function declineMale(raw: string, kind: TokenKind): RuleResult {
     return {
       forms: applyCaseToForms(raw, forms),
       possessive: applyCaseToPossessive(raw, makePossessiveMasculine(softStem)),
-      confidence: isSoftDigraph ? 0.9 : 0.93,
+      confidence: isSoftDigraph || isSoftForeignSOrZ ? 0.9 : 0.93,
     };
   }
 
